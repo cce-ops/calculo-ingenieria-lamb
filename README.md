@@ -22,7 +22,7 @@ mantienen intactos como archivo.
 |-------------|------|----------|------|
 | **Viabilidad** | `/tools/viabilidad` | VAN, TIR, Payback a partir de inversión y flujos de caja | No |
 | **Planificador** | `/tools/planificador` | PERT/CPM, camino crítico, Gantt, matriz de Zaderenko y EVM (estándar y por actividad) | No |
-| **Diseño de Producto** | `/tools/diseno` | PDS, AMFE (NPR), Ishikawa y QFD (casa de la calidad) | PDS/Ishikawa usan LAMB si está configurado; evaluación heurística si no |
+| **Diseño de Producto** | `/tools/diseno` | PDS, AMFE (NPR), Ishikawa y QFD (casa de la calidad) | PDS/Ishikawa usan `/api/analizar` si el administrador configura la IA; si no, orientación local con corrección y sugerencias |
 
 ### 💶 Validación financiera y de costes
 
@@ -126,6 +126,7 @@ los cinco endpoints del validador con los números de referencia.
 2. Rellena:
    - **URL base de LAMB** y **clave de API** (proporcionadas por el equipo LAMB de la UPC).
    - **Consumer key LTI** y **secreto compartido** (el mismo par que pondrás en el LMS).
+   - Opcionalmente, los campos de **IA** (`ia_base_url`, `ia_api_key`, `ia_model`) para que PDS e Ishikawa usen el proxy `/api/analizar`. Si no se configuran, esas herramientas ofrecen una orientación local con corrección propuesta y sugerencias.
 3. La página te muestra la **URL de lanzamiento LTI** (`PUBLIC_BASE_URL/lti/launch`).
 4. En Atenea/Moodle, crea una actividad **Herramienta externa (LTI)** con esa URL, el consumer key y el secreto.
 5. Cuando un estudiante o profesor lance la actividad, se crea su sesión y se le dirige a las herramientas (estudiante) o al setup/dashboard (profesor).

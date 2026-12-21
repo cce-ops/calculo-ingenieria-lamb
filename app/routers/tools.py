@@ -206,7 +206,8 @@ def _diseno_resultado(body: dict):
 
     if sub == "ishikawa":
         problema = body.get("problema", "")
-        return calculations.analizar_ishikawa(problema)
+        categoria = body.get("categoria", "")
+        return calculations.analizar_ishikawa(problema, categoria)
 
     return None
 

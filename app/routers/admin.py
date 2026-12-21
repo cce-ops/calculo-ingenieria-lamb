@@ -78,14 +78,14 @@ async def save_settings(request: Request):
     form = await request.form()
 
     # Valores no secretos: siempre tomar lo enviado (si está presente).
-    for key in ("lamb_api_base", "lti_consumer_key"):
+    for key in ("lamb_api_base", "lti_consumer_key", "ia_base_url", "ia_model"):
         value = (form.get(key) or "").strip()
         if value:
             settings_store.set_value(key, value)
 
     # Valores secretos: actualizar solo cuando se proporcione un valor nuevo;
     # un campo en blanco significa "mantener el secreto actual".
-    for key in ("lamb_api_key", "lti_secret"):
+    for key in ("lamb_api_key", "lti_secret", "ia_api_key"):
         value = (form.get(key) or "").strip()
         if value:
             settings_store.set_value(key, value)

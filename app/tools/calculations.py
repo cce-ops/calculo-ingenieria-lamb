@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import datetime as _dt
 import math
+import re
+import unicodedata
 from typing import Any
 
 import networkx as nx
@@ -768,13 +770,131 @@ def calcular_qfd(requisitos: list[dict[str, Any]],
 # 6. DISEÑO DE PRODUCTO — PDS (Especificaciones de Diseño de Producto)
 # ===========================================================================
 
-def evaluar_pds(texto_entrada: str) -> dict[str, Any]:
-    """Análisis heurístico de PDS cuando no hay IA disponible.
+def _normalizar_busqueda(texto: str) -> str:
+    """Minúsculas y sin acentos, para detectar términos con variantes."""
+    texto = unicodedata.normalize("NFD", str(texto or "").lower())
+    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
-    Extrae requisitos funcionales y no funcionales de forma muy simple.
-    Se mantiene como fallback si no se configura LAMB/IA.
+
+_RE_MEDIDA = re.compile(
+    r"(?<![\w.,])\d+(?:[.,]\d+)?\s*"
+    r"(?:%|kN|MN|N|kg|mg|g|mm|cm|µm|um|nm|km|m3|m³|m2|m²|m|"
+    r"kW|MW|W|mV|kV|V|mA|A|Hz|kHz|MHz|MPa|GPa|kPa|Pa|mbar|bar|"
+    r"rpm|rps|°C|ºC|K|mL|ml|L|l|"
+    r"h|min|ms|s|días?|dias?|semanas?|meses|años?|anos?|"
+    r"ciclos?|unidades?|piezas?|pasos?|usuarios?|personas?)(?![A-Za-z])",
+    re.IGNORECASE,
+)
+_RE_NORMA = re.compile(
+    r"\b(?:ISO|UNE(?:-EN)?|EN|IEC|ASTM|DIN|IEEE|ANSI)"
+    r"(?:[\s:-]*[A-Z]{0,4}\s*\d[\w.-]*)?\b",
+    re.IGNORECASE,
+)
+
+# (clave normalizada, etiqueta visible, explicación para sugerencias)
+_PDS_SUBJETIVOS: list[tuple[str, str, str]] = [
+    ("facil", "fácil", "Sustituye «fácil» por una condición medible: tiempo máximo, número de pasos o fuerza necesaria."),
+    ("sencillo", "sencillo", "Sustituye «sencillo» por un criterio objetivo (p. ej., montaje en menos de X minutos o con Y piezas)."),
+    ("resistente", "resistente", "Sustituye «resistente» por la solicitación concreta y su valor (p. ej., carga mínima en kN o vida útil en ciclos)."),
+    ("robusto", "robusto", "Sustituye «robusto» por una solicitación o tolerancia medible."),
+    ("durable", "durable", "Sustituye «durable» por una vida útil mínima (ciclos, horas o años)."),
+    ("bonito", "bonito", "Sustituye «bonito» por un acabado verificable (rugosidad, muestra aprobada o color normalizado)."),
+    ("estetico", "estético", "Sustituye «estético» por un criterio comprobable (muestra patrón, acabado o tolerancia)."),
+    ("rapido", "rápido", "Sustituye «rápido» por un tiempo máximo en segundos o minutos."),
+    ("lento", "lento", "Sustituye «lento» por un tiempo mínimo o máximo medible."),
+    ("ligero", "ligero", "Sustituye «ligero» por una masa máxima en kg o g."),
+    ("pesado", "pesado", "Sustituye «pesado» por una masa mínima o máxima en kg."),
+    ("economico", "económico", "Sustituye «económico» por un coste máximo por unidad o por hora."),
+    ("barato", "barato", "Sustituye «barato» por un coste máximo por unidad o por hora."),
+    ("caro", "caro", "Sustituye «caro» por un coste máximo objetivo."),
+    ("seguro", "seguro", "Sustituye «seguro» por un ensayo, carga mínima o norma de seguridad concreta."),
+    ("eficiente", "eficiente", "Sustituye «eficiente» por un rendimiento mínimo o consumo máximo medible."),
+    ("comodo", "cómodo", "Sustituye «cómodo» por medidas antropométricas, ángulos o fuerzas máximas."),
+    ("ergonomico", "ergonómico", "Sustituye «ergonómico» por datos medibles (fuerza, alcance, altura o postura)."),
+    ("adecuado", "adecuado", "Sustituye «adecuado» por el valor o criterio que define qué es aceptable."),
+    ("optimo", "óptimo", "Sustituye «óptimo» por un objetivo numérico comprobable."),
+    ("bueno", "bueno", "Sustituye «bueno» por un criterio objetivo y medible."),
+    ("malo", "malo", "Sustituye «malo» por el umbral numérico que no debe superarse."),
+    ("moderno", "moderno", "Sustituye «moderno» por una prestación o fecha/norma comprobable."),
+    ("flexible", "flexible", "Sustituye «flexible» por un rango de medida, deformación o configuración admisible."),
+]
+
+
+def _pds_medidas(texto: str) -> list[str]:
+    return [m.group(0).strip() for m in _RE_MEDIDA.finditer(texto)]
+
+
+def _pds_terminos_subjetivos(texto: str) -> list[tuple[str, str, str]]:
+    normalizado = _normalizar_busqueda(texto)
+    encontrados = []
+    for clave, etiqueta, explicacion in _PDS_SUBJETIVOS:
+        if re.search(rf"(?<!\w){re.escape(clave)}(?!\w)", normalizado):
+            encontrados.append((clave, etiqueta, explicacion))
+    return encontrados
+
+
+def _pds_sujeto(texto: str) -> str:
+    m = re.match(
+        r"^\s*([^,.;:]{2,70}?)\s+"
+        r"(?:debe(?:rá|r)?|debera|tendrá que|tendra que|tiene que|ha de|"
+        r"es necesario que|se requiere que)\b",
+        texto,
+        re.IGNORECASE,
+    )
+    if m:
+        sujeto = m.group(1).strip()
+        if sujeto:
+            return sujeto[0].upper() + sujeto[1:]
+    return "La especificación"
+
+
+def _pds_correccion_local(texto: str, terminos: list[tuple[str, str, str]]) -> str:
+    claves = {clave for clave, _, _ in terminos}
+    criterios: list[str] = []
+
+    if claves & {"resistente", "robusto", "durable", "fuerte"}:
+        criterios.append("soportar una carga de al menos [valor] [unidad] sin deformación permanente")
+    if claves & {"facil", "sencillo"}:
+        criterios.append("poder montarse o usarse en [valor] minutos o menos")
+    if claves & {"bonito", "estetico"}:
+        criterios.append("presentar un acabado según muestra aprobada (p. ej., rugosidad Ra ≤ [valor] µm)")
+    if claves & {"rapido", "lento"}:
+        criterios.append("responder o completar la operación en [valor] [s] como máximo")
+    if claves & {"ligero", "pesado"}:
+        criterios.append("tener una masa de [valor] kg como máximo")
+    if claves & {"economico", "barato", "caro"}:
+        criterios.append("tener un coste unitario de [valor] € como máximo")
+    if claves & {"seguro"}:
+        criterios.append("superar el ensayo de [tipo de ensayo] según la norma [UNE/ISO]")
+    if claves & {"eficiente"}:
+        criterios.append("tener un consumo de [valor] [unidad] como máximo o un rendimiento de [valor] % como mínimo")
+    if claves & {"comodo", "ergonomico"}:
+        criterios.append("requerir una fuerza de [valor] N como máximo y cumplir las medidas [valor] mm")
+    if claves & {"adecuado", "optimo", "bueno", "malo", "moderno"}:
+        criterios.append("cumplir el criterio numérico de [valor] [unidad] como máximo/mínimo")
+
+    if not criterios:
+        criterios.append("cumplir [magnitud medible, p. ej. carga, masa, tiempo o consumo] de al menos [valor] [unidad]")
+    if len(criterios) == 1:
+        union = criterios[0]
+    else:
+        union = ", ".join(criterios[:-1]) + " y " + criterios[-1]
+    return (
+        f"{_pds_sujeto(texto)} deberá {union}, "
+        "verificable mediante [ensayo, cálculo o norma UNE/ISO]."
+    )
+
+
+def evaluar_pds(texto_entrada: str) -> dict[str, Any]:
+    """Orientación local de PDS cuando no hay IA configurada/disponible.
+
+    Comprueba si el requisito es medible y verificable, detecta adjetivos
+    subjetivos y propone una redacción corregida y acciones concretas. La
+    evaluación con IA (más personalizada) se realiza en el frontend a través
+    del proxy /api/analizar.
     """
-    lineas = [l.strip() for l in texto_entrada.splitlines() if l.strip()]
+    texto = str(texto_entrada or "").strip()
+    lineas = [l.strip() for l in texto.splitlines() if l.strip()]
     requisitos = []
     for i, linea in enumerate(lineas):
         requisitos.append({
@@ -782,8 +902,79 @@ def evaluar_pds(texto_entrada: str) -> dict[str, Any]:
             "descripcion": linea,
             "tipo": "Funcional" if any(p in linea.lower() for p in ["debe", "permite", "posibilita"]) else "No funcional",
         })
+
+    medidas = _pds_medidas(texto)
+    terminos = _pds_terminos_subjetivos(texto)
+    normas = _RE_NORMA.findall(texto)
+    normalizado = _normalizar_busqueda(texto)
+    tiene_condicion = bool(re.search(
+        r"al menos|como maximo|como minimo|no (?:superar|exceder|debe)|"
+        r"tolerancia|maximo|minimo|hasta|entre .* y ",
+        normalizado,
+    ))
+    tiene_verificacion = bool(
+        normas
+        or re.search(r"ensayo|norma|une|iso|calculo|inspeccion|medicion|verific|seg[uú]n|tolerancia", normalizado)
+        or any(p in normalizado for p in ("se comprobara", "se mide", "se pesa"))
+    )
+    correcto = bool(medidas) and not terminos
+
+    sugerencias: list[str] = []
+
+    def _add_sugerencia(frase: str) -> None:
+        if frase not in sugerencias:
+            sugerencias.append(frase)
+
+    if correcto:
+        partes = [
+            "La especificación es medible y verificable: incluye una magnitud con unidad"
+            + (f" ({medidas[0]})" if medidas else "")
+            + " y no usa adjetivos subjetivos."
+        ]
+        if normas:
+            partes.append(f"Además referencia una norma ({normas[0]}).")
+        if not tiene_condicion:
+            _add_sugerencia("Añade el criterio de aceptación explícito (p. ej., «al menos», «como máximo» o una tolerancia).")
+        if not tiene_verificacion:
+            _add_sugerencia("Indica cómo se comprobará: ensayo, cálculo, inspección o norma UNE/ISO/EN.")
+        if not sugerencias:
+            _add_sugerencia("Mantén la unidad y el método de verificación en la redacción final; si aplica, añade la norma de referencia.")
+        evaluacion = " ".join(partes)
+        correccion = texto if texto.endswith((".", "!", "?")) else texto + "."
+    else:
+        motivos = []
+        if not medidas:
+            motivos.append("no incluye una magnitud con unidad (número + unidad, p. ej. kN, mm, kg, W, %, s o °C)")
+        if terminos:
+            etiquetas = ", ".join(f"«{etiq}»" for _, etiq, _ in terminos)
+            motivos.append(f"usa términos subjetivos o ambiguos ({etiquetas})")
+        if not tiene_condicion and not normas:
+            motivos.append("no concreta un criterio de aceptación ni una norma o método de verificación")
+        evaluacion = (
+            "La frase todavía no se puede considerar una especificación medible y verificable: "
+            + "; ".join(motivos)
+            + "."
+        )
+        for _, _, explicacion in terminos:
+            _add_sugerencia(explicacion)
+        if not medidas:
+            _add_sugerencia("Añade número y unidad (kN, mm, kg, W, %, °C, s…) y el valor o umbral de aceptación.")
+        else:
+            _add_sugerencia(f"Conserva la magnitud cuantificada que ya aparece ({medidas[0]}) y define su criterio de aceptación.")
+        if not tiene_verificacion:
+            _add_sugerencia("Indica cómo se comprobará el cumplimiento: ensayo, cálculo, inspección o norma UNE/ISO/EN.")
+        correccion = _pds_correccion_local(texto, terminos)
+
     return {
-        "texto_entrada": texto_entrada,
+        "tipo": "pds",
+        "entrada": texto,
+        "origen": "local",
+        "correcto": correcto,
+        "evaluacion": evaluacion,
+        "correccion": correccion,
+        "sugerencias": sugerencias[:4],
+        # claves heredadas para compatibilidad con la vista anterior
+        "texto_entrada": texto,
         "requisitos": requisitos,
         "total": len(requisitos),
     }
@@ -793,14 +984,146 @@ def evaluar_pds(texto_entrada: str) -> dict[str, Any]:
 # 7. DISEÑO DE PRODUCTO — Ishikawa (Diagrama Causa-Efecto)
 # ===========================================================================
 
-def analizar_ishikawa(problema: str) -> dict[str, Any]:
-    """Análisis de causa-efecto heurístico como fallback sin IA.
+_ISHIKAWA_CATEGORIAS = {
+    "materiales": "Materiales",
+    "material": "Materiales",
+    "metodos": "Métodos",
+    "metodo": "Métodos",
+    "maquinaria": "Maquinaria",
+    "maquinas": "Maquinaria",
+    "mano de obra": "Mano de obra",
+    "medio ambiente": "Medio ambiente",
+    "medicion": "Medición",
+    "mediciones": "Medición",
+    "mantenimiento": "Mantenimiento",
+}
 
-    Devuelve categorías típicas (Mano, Máquina, Material, Método, Medio, Medida)
-    con posibles causas vacías para que el usuario las rellene.
+_ISHIKAWA_PLANTILLAS = {
+    "Materiales": (
+        "El [material o componente] presenta [propiedad medida] de [valor] [unidad] "
+        "en [lote/ubicación], fuera del límite [valor] [unidad]."
+    ),
+    "Métodos": (
+        "En [proceso o línea], la instrucción de trabajo no define [parámetro] "
+        "y no se verifica [condición] en [frecuencia/ubicación]."
+    ),
+    "Maquinaria": (
+        "La [máquina o equipo] presenta [desviación medida: presión, holgura, temperatura…] "
+        "de [valor] [unidad] durante [turno/condición]."
+    ),
+    "Mano de obra": (
+        "El operario de [puesto] no dispone de [formación/procedimiento] actualizado "
+        "para [tarea] en [línea/fecha]."
+    ),
+    "Medio ambiente": (
+        "La [condición ambiental: humedad, temperatura, polvo…] en [zona] alcanza "
+        "[valor] [unidad] durante [periodo]."
+    ),
+    "Medición": (
+        "El [instrumento] no tiene calibración vigente desde [fecha] o presenta un error "
+        "de [valor] [unidad] en [magnitud medida]."
+    ),
+    "Mantenimiento": (
+        "El [equipo] supera [valor] [unidad] de desgaste o lleva [periodo] sin la revisión "
+        "definida en [plan de mantenimiento]."
+    ),
+}
+
+_ISHIKAWA_JUICIOS: list[tuple[str, str]] = [
+    ("malo", "malo"), ("mala", "mala"), ("pesimo", "pésimo"), ("pesima", "pésima"),
+    ("desastroso", "desastroso"), ("desastrosa", "desastrosa"), ("desastre", "desastre"),
+    ("ineficiente", "ineficiente"), ("inutil", "inútil"), ("vago", "vago"),
+    ("vaga", "vaga"), ("despistado", "despistado"), ("despistada", "despistada"),
+    ("torpe", "torpe"), ("tonto", "tonto"), ("tonta", "tonta"),
+    ("chapucero", "chapucero"), ("chapucera", "chapucera"), ("caotico", "caótico"),
+    ("poco profesional", "poco profesional"), ("sin ganas", "sin ganas"),
+    ("falta de motivacion", "falta de motivación"), ("no le importa", "no le importa"),
+    ("negligente", "negligente"), ("incapaz", "incapaz"), ("horrible", "horrible"),
+    ("cutre", "cutre"), ("basura", "basura"), ("deficiente", "deficiente"),
+    ("flojo", "flojo"), ("floja", "floja"),
+]
+
+
+def _categoria_ishikawa(categoria: str | None) -> str:
+    normalizada = _normalizar_busqueda((categoria or "").strip())
+    if normalizada in _ISHIKAWA_CATEGORIAS:
+        return _ISHIKAWA_CATEGORIAS[normalizada]
+    return (categoria or "Materiales").strip() or "Materiales"
+
+
+def analizar_ishikawa(problema: str, categoria: str | None = None) -> dict[str, Any]:
+    """Orientación local de una causa Ishikawa cuando no hay IA disponible.
+
+    Comprueba que la redacción sea un hecho observable/medible y no un juicio
+    de valor, y propone una corrección orientada a la categoría 6M elegida.
+    La evaluación personalizada con IA se hace desde el frontend vía
+    /api/analizar.
     """
+    texto = str(problema or "").strip()
+    cat = _categoria_ishikawa(categoria)
+    plantilla = _ISHIKAWA_PLANTILLAS.get(
+        cat,
+        "El [elemento] presenta [hecho observable y medible: qué, dónde, cuándo y valor].",
+    )
+    normalizado = _normalizar_busqueda(texto)
+    juicios = [
+        etiqueta
+        for clave, etiqueta in _ISHIKAWA_JUICIOS
+        if re.search(rf"(?<!\w){re.escape(clave)}(?!\w)", normalizado)
+    ]
+    palabras = [p for p in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", texto) if p]
+    sugerencias: list[str] = []
+
+    def _add_sugerencia(frase: str) -> None:
+        if frase not in sugerencias:
+            sugerencias.append(frase)
+
+    if juicios:
+        correcto = False
+        etiquetas = ", ".join(f"«{j}»" for j in juicios)
+        evaluacion = (
+            f"La causa contiene un juicio de valor ({etiquetas}), no un hecho observable. "
+            f"En Ishikawa debe indicarse qué se observa o mide, dónde, cuándo y con qué evidencia "
+            f"(categoría {cat})."
+        )
+        correccion = plantilla
+        _add_sugerencia(f"Sustituye {etiquetas} por una condición física o medible que puedas comprobar.")
+        _add_sugerencia("Concreta qué evidencia lo demuestra (medición, registro, inspección, fecha o foto).")
+        _add_sugerencia("Indica dónde y cuándo ocurre (línea, equipo, turno o lote).")
+    elif len(palabras) < 3:
+        correcto = False
+        evaluacion = (
+            "La causa es demasiado breve o genérica para saber qué hecho observable describe. "
+            "Añade qué ocurre, dónde y con qué evidencia."
+        )
+        correccion = plantilla
+        _add_sugerencia("Concreta el sujeto que falla o se desvía y la condición medible.")
+        _add_sugerencia("Añade ubicación/momento (línea, turno, fecha o lote) y cómo se comprueba.")
+    else:
+        correcto = True
+        evaluacion = (
+            f"La causa está redactada como hecho observable y encaja en la categoría {cat}. "
+            "Para reforzarla, añade una magnitud/frecuencia, la ubicación y la evidencia que lo demuestra."
+        )
+        correccion = texto[0].upper() + texto[1:] if texto else texto
+        if not correccion.endswith((".", "!", "?")):
+            correccion += "."
+        if "no controlad" in normalizado:
+            _add_sugerencia("Concreta «no controlado»: p. ej., «sin registro de par de apriete» o «sin verificación al inicio del turno».")
+        _add_sugerencia("Añade una magnitud y unidad si es posible (p. ej., «presión de 4,5 bar» o «viscosidad de 18 s»).")
+        _add_sugerencia("Indica dónde y cuándo se observa (línea, equipo, turno o lote) y qué evidencia lo demuestra.")
+
     categorias = ["Mano de obra", "Máquinas", "Materiales", "Métodos", "Medio ambiente", "Medidas"]
     return {
-        "problema": problema,
+        "tipo": "ishikawa",
+        "problema": texto,
+        "entrada": texto,
+        "categoria": cat,
+        "origen": "local",
+        "correcto": correcto,
+        "evaluacion": evaluacion,
+        "correccion": correccion,
+        "sugerencias": sugerencias[:4],
+        "resultado": evaluacion,
         "categorias": [{"nombre": c, "causas": []} for c in categorias],
     }

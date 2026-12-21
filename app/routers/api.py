@@ -10,6 +10,9 @@ Gemini como plantilla; habrá que adaptar la URL, los encabezados y el cuerpo
 de la petición según lo que indique Servicios TI.
 """
 
+import json
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 import httpx
@@ -19,17 +22,111 @@ from .. import settings_store
 router = APIRouter()
 
 
+def _texto_desde_respuesta(data: dict) -> str:
+    """Extrae el texto de una respuesta tipo Gemini, OpenAI-compatible o directa."""
+    if not isinstance(data, dict):
+        return ""
+    textos: list[str] = []
+
+    candidatos = data.get("candidates")
+    if isinstance(candidatos, list):
+        for candidato in candidatos:
+            contenido = candidato.get("content") if isinstance(candidato, dict) else None
+            partes = contenido.get("parts") if isinstance(contenido, dict) else None
+            if isinstance(partes, list):
+                for parte in partes:
+                    if isinstance(parte, dict) and isinstance(parte.get("text"), str):
+                        textos.append(parte["text"])
+
+    if not textos:
+        choices = data.get("choices")
+        if isinstance(choices, list):
+            for choice in choices:
+                mensaje = choice.get("message") if isinstance(choice, dict) else None
+                if isinstance(mensaje, dict) and isinstance(mensaje.get("content"), str):
+                    textos.append(mensaje["content"])
+
+    if textos:
+        return "\n".join(textos).strip()
+
+    for clave in ("texto", "text", "respuesta", "contenido"):
+        valor = data.get(clave)
+        if isinstance(valor, str) and valor.strip():
+            return valor.strip()
+    return ""
+
+
+def _parsear_json_de_texto(texto: str) -> dict | None:
+    """Intenta extraer un objeto JSON aunque venga envuelto en markdown."""
+    limpio = (texto or "").strip()
+    if not limpio:
+        return None
+    sin_cercas = re.sub(r"^```(?:json)?\s*", "", limpio, flags=re.IGNORECASE)
+    sin_cercas = re.sub(r"\s*```$", "", sin_cercas)
+    for candidato in (sin_cercas, limpio):
+        try:
+            obj = json.loads(candidato)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    inicio = limpio.find("{")
+    fin = limpio.rfind("}")
+    if inicio != -1 and fin > inicio:
+        try:
+            obj = json.loads(limpio[inicio:fin + 1])
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return None
+
+
 def _normalizar_ia_respuesta(data: dict) -> dict:
-    obj = data or {}
-    simulador = obj.get("simulador") or {}
-    feedback = obj.get("feedbackIA") or ""
-    errores = obj.get("erroresTypicos") or []
+    """Normaliza respuestas de IA heterogéneas.
+
+    Devuelve las claves históricas (simulador, feedbackIA, erroresTypicos)
+    y, además, `datos` (objeto JSON parseado si el modelo respondió en JSON)
+    y `texto` (texto bruto). Así sirve tanto para el corrector de tareas como
+    para PDS/Ishikawa u otras herramientas que pidan JSON estructurado.
+    """
+    obj = data if isinstance(data, dict) else {}
+    texto = _texto_desde_respuesta(obj)
+    datos: dict = {}
+    if texto:
+        parseado = _parsear_json_de_texto(texto)
+        if isinstance(parseado, dict):
+            datos = parseado
+    if not datos:
+        claves_estructuradas = {
+            "feedbackIA", "simulador", "erroresTypicos",
+            "correcto", "evaluacion", "correccion", "sugerencias",
+        }
+        if any(k in obj for k in claves_estructuradas):
+            datos = obj
+
+    feedback = datos.get("feedbackIA") or obj.get("feedbackIA") or ""
+    if not feedback:
+        if datos.get("evaluacion"):
+            feedback = str(datos["evaluacion"])
+        elif texto and not datos:
+            feedback = texto
+        elif texto and not any(k in datos for k in ("evaluacion", "correccion")):
+            feedback = texto
+
+    simulador = datos.get("simulador") or obj.get("simulador") or {}
+    if not isinstance(simulador, dict):
+        simulador = {}
+    errores = datos.get("erroresTypicos") or obj.get("erroresTypicos") or []
     if not isinstance(errores, list):
         errores = []
+
     return {
         "simulador": simulador,
         "feedbackIA": str(feedback),
         "erroresTypicos": errores,
+        "datos": datos,
+        "texto": texto,
     }
 
 

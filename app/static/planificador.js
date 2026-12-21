@@ -146,21 +146,27 @@
     Array.prototype.forEach.call(body.rows, function (tr) {
       var inputs = tr.querySelectorAll("input");
       if (inputs.length < 6) return;
+      // Al pasar a PERT, si una fila nueva no tenía t_prob/t_pes, partir de
+      // su duración para no enviar ceros que falseen la varianza.
+      if (tipo === "pert") {
+        if (inputs[4] && inputs[4].value === "") inputs[4].value = inputs[3].value;
+        if (inputs[5] && inputs[5].value === "") inputs[5].value = inputs[3].value;
+      }
       if (inputs[4]) inputs[4].parentElement.style.display = tipo === "fija" ? "none" : "";
       if (inputs[5]) inputs[5].parentElement.style.display = tipo === "fija" ? "none" : "";
       if (inputs[3]) inputs[3].placeholder = tipo === "fija" ? "Días" : "";
     });
   };
 
-  window.app.addActividad = function (id, i, j, dur) {
+  window.app.addActividad = function (id, i, j, dur, tProb, tPes) {
     var tipo = $("tipo-duracion-avanzado") ? $("tipo-duracion-avanzado").value : "fija";
     var body = $("actividades-body"), tr = document.createElement("tr");
     var c1 = td(); c1.appendChild(inp("text", id || "", "A"));
     var c2 = td(); c2.appendChild(inp("number", i != null ? i : "", "", "right"));
     var c3 = td(); c3.appendChild(inp("number", j != null ? j : "", "", "right"));
     var c4 = td(); c4.appendChild(inp("number", dur != null ? dur : "", "", "right"));
-    var c5 = td(); c5.appendChild(inp("number", dur != null ? dur : "", "", "right"));
-    var c6 = td(); c6.appendChild(inp("number", dur != null ? dur : "", "", "right"));
+    var c5 = td(); c5.appendChild(inp("number", tProb != null ? tProb : "", "", "right"));
+    var c6 = td(); c6.appendChild(inp("number", tPes != null ? tPes : "", "", "right"));
     if (tipo === "fija") { c5.style.display = "none"; c6.style.display = "none"; }
     var c7 = td("padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:center;");
     c7.appendChild(delBtn(function () { tr.remove(); }));
@@ -190,12 +196,15 @@
       app.addTarea("E", 4, 7, 10, 7, "C,D", tipoDur);
     }
     if ($("actividades-body") && $("actividades-body").rows.length === 0) {
-      app.addActividad("A", 1, 2, 1);
-      app.addActividad("B", 1, 3, 2);
-      app.addActividad("C", 2, 4, 3);
-      app.addActividad("D", 2, 5, 6);
-      app.addActividad("B'", 3, 5, 0);
-      app.addActividad("C'", 4, 5, 0);
+      // En duración fija se ven 1, 2, 3, 6, 0, 0 días. Al pasar a PERT se
+      // muestran valores optimista/probable/pesimista distintos para que la
+      // varianza y la probabilidad no salgan 0/100 %.
+      app.addActividad("A", 1, 2, 1, 2, 4);
+      app.addActividad("B", 1, 3, 2, 4, 8);
+      app.addActividad("C", 2, 4, 3, 5, 9);
+      app.addActividad("D", 2, 5, 6, 10, 18);
+      app.addActividad("B'", 3, 5, 0, 0, 0);
+      app.addActividad("C'", 4, 5, 0, 0, 0);
     }
     app.cambiarTipoDuracionAvanzado();
     if ($("fecha-inicio-av") && !$("fecha-inicio-av").value) {
@@ -410,7 +419,20 @@
 
           // Probabilidad
           var pr = $("prob-resumen-av");
-          if (pr) pr.innerHTML = '<strong>μ = '+r.mu+'</strong> · σ² = '+(r.varianza||0).toFixed(3)+' · σ ≈ '+(r.sigma_tabla||0).toFixed(2);
+          if (pr) {
+            var muNum = Number(r.mu) || 0;
+            var muTxt = Math.abs(muNum - Math.round(muNum)) < 1e-9 ? String(Math.round(muNum)) : muNum.toFixed(2);
+            pr.innerHTML = '<strong>μ = '+muTxt+'</strong> · σ² = '+(r.varianza||0).toFixed(3)+' · σ ≈ '+(r.sigma_tabla||0).toFixed(2);
+            if (!(r.varianza > 0)) {
+              var esPertAv = $("tipo-duracion-avanzado") && $("tipo-duracion-avanzado").value === "pert";
+              var avisoVar = esPertAv
+                ? 'σ² = 0: en las actividades críticas t_opt, t_prob y t_pes coinciden, por eso la duración es determinista y la probabilidad salta de 0 % a 100 % en μ. Introduce valores distintos en t_opt / t_prob / t_pes para obtener la curva PERT.'
+                : 'Duración fija: la duración es determinista (σ² = 0). Para obtener probabilidades de cumplimiento, cambia el tipo de duración a PERT e introduce t_opt / t_prob / t_pes distintos.';
+              pr.innerHTML += '<div class="small" style="margin-top:6px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 8px;">' +
+                avisoVar +
+                '</div>';
+            }
+          }
           var pp = $("prob-plazos-av");
           if (pp) pp.innerHTML = tablaHTML(["Plazo T*","Fecha calendario","t = (T* − μ) / σ","P(t < T*)"],
             (r.tabla_plazos||[]).map(function(f){return [f["Plazo T*"],f["Fecha calendario"],f["t = (T* - μ) / σ"],f["P(t < T*)"]];}));

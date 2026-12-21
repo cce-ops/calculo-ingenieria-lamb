@@ -80,7 +80,7 @@
         <li class="diseno-punto">2. <strong>Presencia de métricas:</strong> Busca activamente números, unidades de medida (kg, mm, W), normativas (ISO, UNE) o condiciones de verificación claras.</li>
       </ul>
     </div>
-    <p class="small">Introduce una especificación para comprobar si es medible y verificable.</p>
+    <p class="small">Introduce una especificación para comprobar si es medible y verificable. Si la IA está configurada, te dirá qué falla, te propondrá la frase corregida y te indicará cómo mejorarla; si no, verás una orientación local.</p>
     <label class="diseno-label">Requisito PDS:</label>
     <textarea id="pds-texto" class="diseno-textarea" placeholder="Ej: La estructura soportará una carga vertical de al menos 2,0 kN…"></textarea>
     <button class="diseno-btn" onclick="app.calcDiseno('pds')">Evaluar PDS</button>
@@ -118,19 +118,26 @@
       <strong>¿Cómo funciona este cálculo? (Caja Blanca)</strong>
       <ul>
         <li><strong>Lo que hace el sistema:</strong> La IA actúa como un filtro de calidad de redacción técnica. Al leer tu causa, escanea si ha usado adjetivos que emiten un "juicio de valor" (ej. ineficiente, desastroso, malo). Si los encuentra, te obligará a reformular la causa hacia un <strong>hecho físico, medible u observable</strong> (ej. "el operario no tiene el manual", "el par de apriete no se verifica").</li>
+        <li><strong>Qué recibes:</strong> una evaluación de la causa en la categoría 6M elegida, una <strong>corrección propuesta</strong> como hecho observable y sugerencias concretas para mejorarla.</li>
       </ul>
     </div>
     <p class="small">Verifica que las causas identificadas están redactadas como <strong>hechos verificables</strong> (ej: 'tinta con baja viscosidad') y no como <strong>juicios de valor</strong> (ej: 'tinta mala').</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
       <div class="diseno-qfd-col">
-        <label class="diseno-label">Categoría (6M):</label>
-        <select id="ishikawa-categoria" class="diseno-select">
-          <option>Materiales</option><option>Métodos</option><option>Maquinaria</option><option>Mano de obra</option><option>Medio ambiente</option><option>Medición</option>
+        <label class="diseno-label" for="ishikawa-categoria">Categoría (6M):</label>
+        <select id="ishikawa-categoria" class="diseno-select" onchange="app.actualizarCategoriaIshikawa()">
+          <option value="Materiales">Materiales</option>
+          <option value="Métodos">Métodos</option>
+          <option value="Maquinaria">Maquinaria</option>
+          <option value="Mano de obra">Mano de obra</option>
+          <option value="Medio ambiente">Medio ambiente</option>
+          <option value="Medición">Medición</option>
         </select>
       </div>
       <div class="diseno-qfd-col" style="flex:2 1 300px;">
-        <label class="diseno-label">Redacción de la causa:</label>
-        <input id="ishikawa-causa" class="diseno-input" placeholder="Ej: Par de apriete no controlado en la línea 2" />
+        <label class="diseno-label" for="ishikawa-causa">Redacción de la causa:</label>
+        <input id="ishikawa-causa" class="diseno-input" placeholder="Ej.: La tinta del lote 24 tiene una viscosidad de 18 s (spec ≥ 25 s)" />
+        <div id="ishikawa-pista" class="small" style="color:var(--muted);line-height:1.4;margin-top:4px;margin-bottom:10px;"></div>
       </div>
     </div>
     <button class="diseno-btn" onclick="app.calcDiseno('ishikawa')">Evaluar Causa</button>
