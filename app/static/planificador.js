@@ -4,8 +4,11 @@
   window.app = window.app || {};
 
   // Base de la API: /tools en la ruta LTI, /demo en la ruta de pruebas.
-  function apiBase() {
-    return window.location.pathname.indexOf("/tools") === 0 ? "/tools" : "/demo";
+  var IN_LTI = window.location.pathname.indexOf("/tools") === 0;
+  var API_BASE = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return API_BASE + path;
+    return API_BASE + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
   }
 
   // ---------- Helpers ----------
@@ -306,7 +309,7 @@
         }
       });
       if (!actividades.length) { msg.textContent = "Añade al menos una actividad."; return; }
-      fetch(apiBase() + "/planificador/calcular", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({modo:"avanzado", actividades:actividades}) })
+      fetch(apiUrl("/planificador/calcular"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({modo:"avanzado", actividades:actividades}) })
         .then(function(res){ if(!res.ok) return res.text().then(function(t){throw new Error("HTTP "+res.status+": "+t);}); return res.json(); })
         .then(function(r){
           msg.textContent="";
@@ -393,7 +396,7 @@
     });
     if (!tareas.length) { msg.textContent = "Añade al menos una tarea."; return; }
 
-    fetch(apiBase() + "/planificador/calcular", {
+    fetch(apiUrl("/planificador/calcular"), {
       method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({ modo:"basico", tareas:tareas, usar_pert:usarPert, fecha_inicio:$("fecha-inicio").value })
     })
@@ -473,7 +476,7 @@
         var x = tr.querySelectorAll("input");
         periodos.push({ periodo:i+1, plan_pct:parseFloat(x[0].value)||0, real_pct:parseFloat(x[1].value)||0, ac:parseFloat(x[2].value)||0 });
       });
-      fetch(apiBase() + "/evm/estandar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bac:parseFloat($("evm-bac").value)||0,periodos:periodos})})
+      fetch(apiUrl("/evm/estandar"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bac:parseFloat($("evm-bac").value)||0,periodos:periodos})})
         .then(function(res){return res.json();})
         .then(function(m){renderMetricasEVM("evm-result-estandar",m);})
         .catch(function(e){$("evm-result-estandar").textContent="Error: "+e.message;});
@@ -485,7 +488,7 @@
         actividades.push({ actividad:nombre, presupuesto_pct:parseFloat(x[1].value)||0, real_pct:parseFloat(x[2].value)||0 });
         plan[nombre] = parseFloat(x[3].value)||0;
       });
-      fetch(apiBase() + "/evm/actividad",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bac:parseFloat($("evm-act-bac").value)||0,ac:parseFloat($("evm-act-ac").value)||0,actividades:actividades,plan_por_actividad:plan})})
+      fetch(apiUrl("/evm/actividad"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bac:parseFloat($("evm-act-bac").value)||0,ac:parseFloat($("evm-act-ac").value)||0,actividades:actividades,plan_por_actividad:plan})})
         .then(function(res){return res.json();})
         .then(function(m){renderMetricasEVM("evm-result-actividad",m,true);})
         .catch(function(e){$("evm-result-actividad").textContent="Error: "+e.message;});

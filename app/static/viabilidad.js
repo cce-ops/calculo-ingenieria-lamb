@@ -5,8 +5,11 @@
   window.app = window.app || {};
 
   // Base de la API: /tools en la ruta LTI, /demo en la ruta de pruebas.
-  function apiBase() {
-    return window.location.pathname.indexOf("/tools") === 0 ? "/tools" : "/demo";
+  var IN_LTI = window.location.pathname.indexOf("/tools") === 0;
+  var API_BASE = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return API_BASE + path;
+    return API_BASE + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
   }
 
   var fmt = function (v, dec) {
@@ -103,7 +106,7 @@
       return;
     }
 
-    fetch(apiBase() + "/viabilidad/calcular", {
+    fetch(apiUrl("/viabilidad/calcular"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

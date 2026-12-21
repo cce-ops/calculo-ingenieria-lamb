@@ -5,7 +5,12 @@
   window.app = window.app || {};
 
   // Base de la API: /tools en la ruta LTI, /demo en la ruta de pruebas.
-  var API_BASE = window.location.pathname.indexOf("/tools") === 0 ? "/tools" : "/demo";
+  var IN_LTI = window.location.pathname.indexOf("/tools") === 0;
+  var API_BASE = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return API_BASE + path;
+    return API_BASE + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
+  }
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -218,7 +223,7 @@
 
     target.innerHTML = '<div style="color:var(--muted);">Calculando…</div>';
 
-    fetch(API_BASE + "/diseno/calcular", {
+    fetch(apiUrl("/diseno/calcular"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -274,7 +279,7 @@
       var texto = $("pds-texto").value;
       if (!texto.trim()) { target.innerHTML = '<div style="color:var(--bad);">Escribe algo primero.</div>'; return; }
 
-      fetch(API_BASE + "/diseno/calcular", {
+      fetch(apiUrl("/diseno/calcular"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sub: "pds", texto: texto }),
@@ -314,7 +319,7 @@
       });
       if (filas.length === 0) { target.innerHTML = '<div style="color:var(--bad);">Añade al menos una fila.</div>'; return; }
 
-      fetch(API_BASE + "/diseno/calcular", {
+      fetch(apiUrl("/diseno/calcular"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sub: "amfe", filas: filas }),
@@ -348,7 +353,7 @@
       var causa = $("ishikawa-causa").value;
       if (!causa.trim()) { target.innerHTML = '<div style="color:var(--bad);">Escribe la causa primero.</div>'; return; }
 
-      fetch(API_BASE + "/diseno/calcular", {
+      fetch(apiUrl("/diseno/calcular"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sub: "ishikawa", problema: causa, categoria: categoria }),

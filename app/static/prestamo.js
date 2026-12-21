@@ -2,14 +2,19 @@
 (function(){
   var $ = function(id){return document.getElementById(id);};
   window.app = window.app || {};
-  var base = window.sessionToken === "demo" ? "/demo" : "/tools";
+  var IN_LTI = window.sessionToken !== "demo";
+  var base = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return base + path;
+    return base + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
+  }
   var fmt = function(v){return Number(v).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2});};
   var res = null;
 
   window.app.Prestamo = function(){
     var b={c0:parseFloat($("c0").value)||0, tin:parseFloat($("tin").value)||0,
            m:parseInt($("m").value), anos:parseFloat($("anos").value)||0};
-    fetch(base+"/prestamo/calcular",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
+    fetch(apiUrl("/prestamo/calcular"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
       .then(function(r){return r.json();})
       .then(function(r){
         res=r;

@@ -2,14 +2,19 @@
 (function(){
   var $ = function(id){return document.getElementById(id);};
   window.app = window.app || {};
-  var base = window.sessionToken === "demo" ? "/demo" : "/tools";
+  var IN_LTI = window.sessionToken !== "demo";
+  var base = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return base + path;
+    return base + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
+  }
   var fmt = function(v){return Number(v).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2});};
   function metricas(items){return items.map(function(x){return '<div class="metric"><div class="lbl">'+x[0]+'</div><div class="val">'+x[1]+'</div></div>';}).join("");}
   window.app.Financiacion=function(){
     var b={c0:parseFloat($("c0").value)||0,tin:parseFloat($("tin").value)||0,
            n_anios:parseInt($("n_anios").value)||1,tmar:parseFloat($("tmar").value)||0,
            flujo_anual:parseFloat($("flujo_anual").value)||0,anios_op:parseInt($("anios_op").value)||1};
-    fetch(base+"/financiacion/calcular",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
+    fetch(apiUrl("/financiacion/calcular"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
       .then(function(r){return r.json();})
       .then(function(r){
         $("cuota").innerHTML=metricas([["Cuota anual constante (a)",fmt(r.cuota)+" €"]])+

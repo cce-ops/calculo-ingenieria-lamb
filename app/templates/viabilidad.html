@@ -5,7 +5,7 @@
 {% block content %}
 <div class="row">
   <div class="col" style="flex:1 1 auto">
-    <a href="/tools?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
+    <a href="{{ '/demo' if session_token == 'demo' else '/tools' }}?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
   </div>
 </div>
 

@@ -2,12 +2,17 @@
 (function(){
   var $ = function(id){return document.getElementById(id);};
   window.app = window.app || {};
-  var base = window.sessionToken === "demo" ? "/demo" : "/tools";
+  var IN_LTI = window.sessionToken !== "demo";
+  var base = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return base + path;
+    return base + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
+  }
   var fmt = function(v){return Number(v).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2});};
   window.app.PuntoEquilibrio=function(){
     var b={cf:parseFloat($("cf").value)||0,p:parseFloat($("p").value)||0,cv:parseFloat($("cv").value)||0,
            bo:parseFloat($("bo").value)||0};
-    fetch(base+"/punto-equilibrio/calcular",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
+    fetch(apiUrl("/punto-equilibrio/calcular"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
       .then(function(r){return r.json();})
       .then(function(r){
         var items=[["Margen unitario Mu = p − cv",fmt(r.mu)+" €"]];

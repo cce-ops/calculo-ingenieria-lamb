@@ -2,7 +2,12 @@
 (function(){
   var $ = function(id){return document.getElementById(id);};
   window.app = window.app || {};
-  var base = window.sessionToken === "demo" ? "/demo" : "/tools";
+  var IN_LTI = window.sessionToken !== "demo";
+  var base = IN_LTI ? "/tools" : "/demo";
+  function apiUrl(path) {
+    if (!IN_LTI) return base + path;
+    return base + path + (path.indexOf("?") >= 0 ? "&" : "?") + "session=" + encodeURIComponent(window.sessionToken || "");
+  }
   var fmt = function(v){return Number(v).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2});};
 
   window.app.PhdTarifa = function calcularPhD(){
@@ -13,7 +18,7 @@
       m:parseFloat($("m").value)||0, tis:parseFloat($("tis").value)||0,
       iva:parseFloat($("iva").value)||0
     };
-    fetch(base+"/phd-tarifa/calcular",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
+    fetch(apiUrl("/phd-tarifa/calcular"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})
       .then(function(r){return r.json();})
       .then(function(r){
         var items=[["Aportación patronal SS",fmt(r.ss)+" €"],["PHD",fmt(r.phd)+" €/h"],

@@ -110,8 +110,9 @@ pytest tests/ -v
 ```
 
 Páginas demo (solo desarrollo local; en producción LTI se usan las rutas
-`/tools/...`):
+`/tools/...` y se adjunta `?session=` en las llamadas JS):
 
+- Selector demo: `/demo`
 - Proyectos y diseño: `/demo/viabilidad`, `/demo/planificador`, `/demo/diseno`
 - Validador: `/demo/phd-tarifa`, `/demo/prestamo`, `/demo/punto-equilibrio`,
   `/demo/financiacion`, `/demo/restaurante`
@@ -136,10 +137,14 @@ siguiendo `docs/testing-with-lti-test-tool.md` de `lamb-tool-template`.
 ## Consolidación (qué cambia respecto a las dos herramientas previas)
 
 - Un único selector `/tools` con los dos grupos (proyectos/diseño y validador).
-- El JS de viabilidad y planificador calcula la base de la API según la ruta
-  (`/tools` en LTI, `/demo` en pruebas) y se añadieron los endpoints LTI de EVM
-  (`/tools/evm/estandar` y `/tools/evm/actividad`), que antes solo existían en
-  `/demo`.
+  Para pruebas locales existe `/demo` con el mismo selector y enlaces a las
+  páginas demo; las páginas incluyen el enlace «Volver a herramientas»
+  apuntando a `/demo` o `/tools` según el modo.
+- El JS de viabilidad, planificador, diseño y validador calcula la base de la
+  API según la ruta (`/tools` en LTI, `/demo` en pruebas), añade
+  `?session=<token>` en modo LTI (fallback seguro para iframes del LMS) y se
+  añadieron los endpoints LTI de EVM (`/tools/evm/estandar` y
+  `/tools/evm/actividad`), que antes solo existían en `/demo`.
 - `app/tools/finanzas.py` contiene la lógica del validador; `calculations.py` y
   `evm.py` la de proyectos/diseño. Sin cambios en las fórmulas.
 - Se eliminaron del repo los `__pycache__` que estaban versionados por error.

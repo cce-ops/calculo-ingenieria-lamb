@@ -57,6 +57,11 @@ def tools_selector(request: Request):
     return templates.TemplateResponse(request, "tools_selector.html", _ctx(request))
 
 
+@router.get("/demo", response_class=HTMLResponse)
+def demo_selector(request: Request):
+    return templates.TemplateResponse(request, "tools_selector.html", _ctx_demo())
+
+
 # ===========================================================================
 # VIABILIDAD
 # ===========================================================================
