@@ -11,6 +11,8 @@ Las sesiones de administración están separadas (tabla `admin_sessions`).
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from fastapi import HTTPException
+
 from . import config, db
 
 
@@ -54,31 +56,31 @@ def delete_session(token: str) -> None:
 
 
 def resolve_session(request) -> dict:
-    """Resuelve la sesión de la petición actual (cookie o query param).
-
-    Lanza si no hay sesión válida. Los llamadores deben envolver en try/except
-    o usar require_instructor/require_student según proceda.
-    """
-    token = request.cookies.get("tool_session") or request.query_params.get("session")
+    """Devuelve la sesión de la petición actual (cookie, cabecera o ?session=)."""
+    token = (
+        request.cookies.get("tool_session")
+        or request.headers.get("X-Session-Token")
+        or request.query_params.get("session")
+    )
     if not token:
-        raise ValueError("no session token")
+        raise HTTPException(status_code=401, detail="No hay sesión: lanza la herramienta desde el LMS.")
     session = get_session(token)
     if session is None:
-        raise ValueError("session not found or expired")
+        raise HTTPException(status_code=401, detail="Sesión no encontrada o caducada: vuelve a lanzar la herramienta.")
     return session
 
 
 def require_instructor(request) -> dict:
     session = resolve_session(request)
     if not session["is_instructor"]:
-        raise PermissionError("solo el profesorado puede acceder")
+        raise HTTPException(status_code=403, detail="Se requiere el rol de profesorado.")
     return session
 
 
 def require_student(request) -> dict:
     session = resolve_session(request)
     if session["is_instructor"]:
-        raise PermissionError("el profesorado no puede usar la vista de estudiante")
+        raise HTTPException(status_code=403, detail="El profesorado no puede usar la vista de estudiante.")
     return session
 
 

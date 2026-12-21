@@ -12,6 +12,7 @@ import base64
 import hashlib
 import hmac
 import time
+import urllib.parse
 import uuid
 from xml.sax.saxutils import escape
 
