@@ -71,6 +71,43 @@ def test_demo_calculos_principales():
         assert qfd.json()["total"] == 117
 
 
+def test_demo_planificador_avanzado_pert():
+    with _client() as c:
+        r = c.post("/demo/planificador/calcular", json={
+            "modo": "avanzado",
+            "usar_pert": True,
+            "fecha_inicio": "2026-01-01",
+            "actividades": [
+                {"id": "A", "suceso_inicio": 1, "suceso_fin": 2,
+                 "t_opt": 1, "t_prob": 2, "t_pes": 3},
+                {"id": "B", "suceso_inicio": 2, "suceso_fin": 3,
+                 "t_opt": 2, "t_prob": 3, "t_pes": 4},
+            ],
+        })
+        assert r.status_code == 200
+        data = r.json()
+        assert data["duracion_proyecto"] == 5.0
+        assert data["tabla_pert"][0]["te"] == 2.0
+        assert data["usar_pert"] is True
+
+
+def test_demo_evm_por_actividad_filas():
+    with _client() as c:
+        r = c.post("/demo/evm/actividad", json={
+            "bac": 10000, "ac": 7300,
+            "actividades": [
+                {"actividad": "A", "presupuesto_pct": 10, "real_pct": 100},
+                {"actividad": "B", "presupuesto_pct": 20, "real_pct": 100},
+            ],
+            "plan_por_actividad": {"A": 100, "B": 100},
+        })
+        assert r.status_code == 200
+        data = r.json()
+        assert data["PV"] == 3000.0
+        assert data["EV"] == 3000.0
+        assert all("AC" not in fila and "SPI" not in fila for fila in data["filas"])
+
+
 def test_lti_calculo_restaurante():
     token = _session(False)
     with _client() as c:

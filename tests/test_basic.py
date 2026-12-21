@@ -42,6 +42,39 @@ def test_calculos_planificador_basico():
     assert criticas == {"A", "B", "D", "F"}, criticas
 
 
+def test_calculos_planificador_avanzado_pert():
+    from app.tools.calculations import calcular_zaderenko
+    import datetime as dt
+    act = [
+        {"id": "A", "suceso_inicio": 1, "suceso_fin": 2, "t_opt": 1, "t_prob": 2, "t_pes": 3},
+        {"id": "B", "suceso_inicio": 2, "suceso_fin": 3, "t_opt": 2, "t_prob": 3, "t_pes": 4},
+    ]
+    r = calcular_zaderenko(act, usar_pert=True, fecha_inicio=dt.date(2026, 1, 1))
+    assert r["duracion_proyecto"] == 5.0
+    assert round(r["varianza"], 3) == 0.222
+    assert r["camino_critico"] == "A – B"
+    te = {f["Actividad"]: f["te"] for f in r["tabla_pert"]}
+    assert te == {"A": 2.0, "B": 3.0}
+    assert r["tabla_plazos"][0]["P(t < T*)"] == "1.70 %"
+
+
+def test_calculos_planificador_avanzado_fijo():
+    from app.tools.calculations import calcular_zaderenko
+    import datetime as dt
+    act = [
+        {"id": "A", "suceso_inicio": 1, "suceso_fin": 2, "duracion": 1},
+        {"id": "B", "suceso_inicio": 1, "suceso_fin": 3, "duracion": 2},
+        {"id": "C", "suceso_inicio": 2, "suceso_fin": 4, "duracion": 3},
+        {"id": "D", "suceso_inicio": 2, "suceso_fin": 5, "duracion": 6},
+        {"id": "B'", "suceso_inicio": 3, "suceso_fin": 5, "duracion": 0},
+        {"id": "C'", "suceso_inicio": 4, "suceso_fin": 5, "duracion": 0},
+    ]
+    r = calcular_zaderenko(act, usar_pert=False, fecha_inicio=dt.date(2026, 1, 1))
+    assert r["duracion_proyecto"] == 7.0
+    assert r["camino_critico"] == "A – D"
+    assert r["varianza"] == 0.0
+
+
 def test_calculos_amfe():
     from app.tools.calculations import calcular_amfe
     filas = [

@@ -505,136 +505,170 @@ def calcular_planificador_basico(
 # 3. PLANIFICADOR — MODO AVANZADO (ZADERENKO)
 # ===========================================================================
 
-def calcular_zaderenko(actividades: list[dict[str, Any]]) -> dict[str, Any]:
-    """Calcula la matriz de Zaderenko para actividades con nodos sucesos.
+def calcular_zaderenko(
+    actividades: list[dict[str, Any]],
+    usar_pert: bool = False,
+    fecha_inicio: _dt.date | None = None,
+) -> dict[str, Any]:
+    """Calcula el modo avanzado (sucesos i→j) con duración fija o PERT.
 
-    Cada actividad es un dict con: id, suceso_inicio, suceso_fin, duracion.
-    Devuelve la matriz homogénea (todo texto) con t_i*, t_j, etc.
+    Cada actividad es un dict con:
+      - id, suceso_inicio, suceso_fin
+      - duracion (modo fijo) o t_opt/t_prob/t_pes (modo PERT)
+
+    En modo PERT se usa te = (to + 4·tm + tp) / 6 y σ² = ((tp − to)/6)².
+    El resto de cálculos (Zaderenko, holguras, camino crítico y
+    probabilidad) se realizan con el tiempo esperado te de cada actividad.
     """
-    # Recoger todos los nodos sucesos
-    nodos = set()
+    inicio = fecha_inicio or _dt.date.today()
+    grafo = nx.DiGraph()
     for a in actividades:
-        nodos.add(a["suceso_inicio"])
-        nodos.add(a["suceso_fin"])
-    nodos_ordenados = sorted(nodos)
+        u = int(a["suceso_inicio"])
+        v = int(a["suceso_fin"])
+        act = str(a.get("id", "")).strip()
+        if usar_pert:
+            t_opt = float(a.get("t_opt", 0) or 0)
+            t_prob = float(a.get("t_prob", 0) or 0)
+            t_pes = float(a.get("t_pes", 0) or 0)
+        else:
+            dur = float(a.get("duracion", a.get("t_opt", 0)) or 0)
+            t_opt = t_prob = t_pes = dur
+        te = (t_opt + 4.0 * t_prob + t_pes) / 6.0
+        var = ((t_pes - t_opt) / 6.0) ** 2
+        grafo.add_edge(u, v, act=act, te=te, var=var,
+                       to=t_opt, tm=t_prob, tp=t_pes)
 
-    n = len(nodos_ordenados)
-    # Matriz n x n de cadenas vacías
-    matriz = [["" for _ in range(n)] for _ in range(n)]
+    try:
+        topo = list(nx.topological_sort(grafo))
+    except nx.NetworkXUnfeasible:
+        return {"error": True, "mensaje": "Error estructural: hay un bucle en el grafo."}
 
-    # Índices de nodo
-    idx = {nodo: i for i, nodo in enumerate(nodos_ordenados)}
+    if not topo:
+        return {"error": True, "mensaje": "Añade al menos una actividad."}
 
-    # Rellenar duraciones
-    for a in actividades:
-        i = idx[a["suceso_inicio"]]
-        j = idx[a["suceso_fin"]]
-        matriz[i][j] = str(a["duracion"])
+    # Tiempos EARLY (t_i) y LAST (t*i) por suceso
+    t_early = {n: 0.0 for n in topo}
+    for n in topo:
+        for p in grafo.predecessors(n):
+            t_early[n] = max(t_early[n], t_early[p] + grafo[p][n]["te"])
+    duracion_proy = max(t_early.values()) if t_early else 0.0
 
-    # t_i* y t_j (paso adelante y atrás)
-    # t_i*: momento más temprano en que puede ocurrir el suceso i
-    t_i_estrella = [0.0] * n
-    for j in range(1, n):
-        mejores = []
-        for i in range(j):
-            if matriz[i][j] != "":
-                mejores.append(t_i_estrella[i] + float(matriz[i][j]))
-        if mejores:
-            t_i_estrella[j] = max(mejores)
+    t_last = {n: duracion_proy for n in topo}
+    for n in reversed(topo):
+        sucesores = list(grafo.successors(n))
+        if sucesores:
+            t_last[n] = min(t_last[s] - grafo[n][s]["te"] for s in sucesores)
 
-    # t_j: momento más tarde (paso atrás, desde el final)
-    t_j = [0.0] * n
-    t_j[n - 1] = t_i_estrella[n - 1]
-    for i in range(n - 2, -1, -1):
-        peores = []
-        for j in range(i + 1, n):
-            if matriz[i][j] != "":
-                peores.append(t_j[j] - float(matriz[i][j]))
-        if peores:
-            t_j[i] = min(peores)
-
-    # Construir dict para JSON (filas con etiquetas)
-    filas = {}
-    for i, nodo in enumerate(nodos_ordenados):
-        fila = {}
-        for j, nodo2 in enumerate(nodos_ordenados):
-            fila[nodo2] = matriz[i][j]
-        filas[nodo] = fila
-
-    # Datos AOA para dibujar el diagrama PERT en el modo avanzado
-    t_early = {n: t_i_estrella[i] for i, n in enumerate(nodos_ordenados)}
-    t_last = {n: t_j[i] for i, n in enumerate(nodos_ordenados)}
+    # Aristas + holguras + camino crítico
     aristas_aoa = []
-    for a in actividades:
-        u, v = a["suceso_inicio"], a["suceso_fin"]
-        te = float(a["duracion"])
-        critica = abs(t_early.get(u, 0) + te - t_early.get(v, 0)) < 1e-5
-        aristas_aoa.append({
-            "u": u, "v": v, "act": a["id"], "dur": te,
-            "ficticia": te == 0, "critica": critica,
-        })
-
-    # --- Tablas adicionales (mismas secciones que el modo básico) ---
     tabla_holgura = []
-    for a in aristas_aoa:
-        u, v = a["u"], a["v"]
-        dij = a["dur"]; ti, tj = t_early[u], t_early[v]
-        tis, tjs = t_last[u], t_last[v]
-        htij = tjs - ti - dij
+    filas_criticas = []
+    var_proy = 0.0
+    for u, v, datos in grafo.edges(data=True):
+        te = float(datos["te"])
+        holgura = t_last[v] - t_early[u] - te
+        es_critica = abs(holgura) < 1e-5
+        if es_critica:
+            var_proy += float(datos["var"])
+            filas_criticas.append((u, v, datos))
+        aristas_aoa.append({
+            "u": u, "v": v, "act": datos["act"], "dur": te,
+            "ficticia": abs(te) < 1e-9, "critica": es_critica,
+        })
         tabla_holgura.append({
-            "Actividad": f"{u}-{v}", "Nombre": a["act"], "dij": _r(dij),
-            "ti": _r(ti), "tj": _r(tj), "t*i": _r(tis), "t*j": _r(tjs),
-            "Hi": _r(tis - ti), "Hj": _r(tjs - tj), "HTij": _r(htij),
-            "CC": "CC" if abs(htij) < 1e-5 else "",
+            "Actividad": f"{u}-{v}",
+            "Nombre": datos["act"],
+            "dij": _r(te),
+            "ti": _r(t_early[u]), "tj": _r(t_early[v]),
+            "t*i": _r(t_last[u]), "t*j": _r(t_last[v]),
+            "Hi": _r(t_last[u] - t_early[u]),
+            "Hj": _r(t_last[v] - t_early[v]),
+            "HTij": _r(holgura),
+            "CC": "CC" if es_critica else "",
         })
     tabla_holgura.sort(key=lambda f: (f["ti"], f["Nombre"]))
 
-    # Tiempos esperados (duración fija en modo avanzado por defecto)
+    # Matriz de Zaderenko (homogénea, todo texto)
+    nodos_ordenados = sorted(grafo.nodes())
+    matriz = {
+        str(n1): {str(n2): "" for n2 in nodos_ordenados}
+        for n1 in nodos_ordenados
+    }
+    for u, v, datos in grafo.edges(data=True):
+        matriz[str(u)][str(v)] = _fmt_num(datos["te"])
+
+    # Tiempos esperados y varianzas por actividad
     tabla_pert = []
-    for a in actividades:
-        d = float(a["duracion"])
-        tabla_pert.append({"Actividad": a["id"], "tm": d, "to": d, "tp": d, "te": d, "var": 0.0})
+    for u, v, datos in grafo.edges(data=True):
+        tabla_pert.append({
+            "Actividad": datos["act"],
+            "tm": datos["tm"], "to": datos["to"], "tp": datos["tp"],
+            "te": datos["te"], "var": datos["var"],
+        })
 
-    camino = " – ".join(a["act"] for a in aristas_aoa if a["critica"])
-    mu = float(t_i_estrella[n - 1]) if n else 0.0
-    var_proy = 0.0
-    sigma = 0.0
-    sigma_tabla = 0.0
+    camino = " – ".join(datos["act"] for _, _, datos in filas_criticas)
+    mu = float(duracion_proy)
+    sigma_proy = math.sqrt(var_proy) if var_proy > 0 else 0.0
+    sigma_tabla = round(sigma_proy, 2) if sigma_proy > 0 else 0.0
 
+    # Resumen PERT de actividades críticas
     resumen_prob = []
     for clave, etiqueta in (("to", "Optimista to"), ("tm", "Más probable tm"), ("tp", "Pesimista tp")):
-        resumen_prob.append({"Duración (días)": etiqueta, "Proyecto": _fmt_num(mu)})
-    resumen_prob.append({"Duración (días)": "Varianza σ²", "Proyecto": "0.00"})
+        fila = {"Duración (días)": etiqueta}
+        total = 0.0
+        for _, _, datos in filas_criticas:
+            valor = float(datos[clave])
+            fila[datos["act"]] = _fmt_num(valor)
+            total += valor
+        fila["Proyecto"] = _fmt_num(total)
+        resumen_prob.append(fila)
+    fila_var = {"Duración (días)": "Varianza σ²"}
+    for _, _, datos in filas_criticas:
+        fila_var[datos["act"]] = f"{float(datos['var']):.2f}"
+    fila_var["Proyecto"] = f"{var_proy:.2f}"
+    resumen_prob.append(fila_var)
 
+    # Tabla de plazos objetivo y probabilidad de cumplimiento
     tabla_plazos = []
     base = int(round(mu))
     for plazo in range(base - 1, base + 5):
-        prob = 1.0 if plazo >= mu else 0.0
+        if sigma_proy > 0:
+            t_valor = (plazo - mu) / sigma_proy
+            t_tabla = math.trunc(t_valor * 100) / 100
+            prob = _normal_cdf(t_tabla)
+        else:
+            t_tabla = 0.0
+            prob = 1.0 if plazo >= mu else 0.0
         tabla_plazos.append({
             "Plazo T*": plazo,
-            "Fecha calendario": _fecha_laborable(_dt.date.today(), plazo),
-            "t = (T* - μ) / σ": "0.00",
-            "P(t < T*)": f"{prob*100:.2f} %",
+            "Fecha calendario": _fecha_laborable(inicio, plazo),
+            "t = (T* - μ) / σ": f"{t_tabla:.2f}",
+            "P(t < T*)": f"{prob * 100:.2f} %",
         })
+    prob_dos_dias = (_normal_cdf(2 / sigma_tabla) * 100) if sigma_tabla > 0 else 100.0
 
     return {
         "nodos": nodos_ordenados,
-        "matriz": filas,
-        "t_i_estrella": t_early,
-        "t_j": t_last,
+        "matriz": matriz,
+        "t_i_estrella": {str(n): t_early[n] for n in nodos_ordenados},
+        "t_j": {str(n): t_last[n] for n in nodos_ordenados},
         "duracion_proyecto": mu,
         "aoa_nodos": nodos_ordenados,
-        "aoa_early": t_early,
-        "aoa_last": t_last,
+        "aoa_early": {str(n): t_early[n] for n in nodos_ordenados},
+        "aoa_last": {str(n): t_last[n] for n in nodos_ordenados},
         "aoa_aristas": aristas_aoa,
         "tabla_holgura": tabla_holgura,
         "tabla_pert": tabla_pert,
         "camino_critico": camino,
         "tabla_plazos": tabla_plazos,
         "resumen_prob": resumen_prob,
-        "mu": mu, "varianza": var_proy, "sigma": sigma, "sigma_tabla": sigma_tabla,
+        "mu": mu,
+        "varianza": var_proy,
+        "sigma": sigma_proy,
+        "sigma_tabla": sigma_tabla,
         "consulta_plazo_default": base + 1,
-        "prob_dos_dias": 100.0,
+        "prob_dos_dias": round(prob_dos_dias, 2),
+        "usar_pert": usar_pert,
     }
 
 

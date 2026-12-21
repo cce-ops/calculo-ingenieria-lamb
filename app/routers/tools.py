@@ -101,18 +101,24 @@ async def viabilidad_calcular(request: Request):
 
 def _planificador_resultado(body: dict):
     modo = body.get("modo", "basico")
+    fecha_inicio = _dt.date.today()
+    fecha_inicio_str = body.get("fecha_inicio")
+    if fecha_inicio_str:
+        try:
+            fecha_inicio = _dt.date.fromisoformat(fecha_inicio_str)
+        except ValueError:
+            pass
 
     if modo == "avanzado":
         actividades = body.get("actividades", [])
-        return calculations.calcular_zaderenko(actividades)
+        usar_pert = bool(body.get("usar_pert", False))
+        return calculations.calcular_zaderenko(
+            actividades, usar_pert=usar_pert, fecha_inicio=fecha_inicio
+        )
 
     # Modo básico (con soporte PERT)
     tareas = body.get("tareas", [])
-    fecha_inicio_str = body.get("fecha_inicio")
     usar_pert = bool(body.get("usar_pert", False))
-    fecha_inicio = _dt.date.today()
-    if fecha_inicio_str:
-        fecha_inicio = _dt.date.fromisoformat(fecha_inicio_str)
     return calculations.calcular_planificador_basico(tareas, fecha_inicio, usar_pert=usar_pert)
 
 

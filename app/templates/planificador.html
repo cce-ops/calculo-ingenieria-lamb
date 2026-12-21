@@ -95,7 +95,7 @@
   <div class="card">
     <div style="font-size:13px;font-weight:700;margin-bottom:8px">1. Actividades suceso (i → j)</div>
     <label>Tipo de duración</label>
-    <select id="tipo-duracion-avanzado">
+    <select id="tipo-duracion-avanzado" onchange="app.cambiarTipoDuracionAvanzado()">
       <option value="fija" selected>Duración fija (días)</option>
       <option value="pert">PERT (t_opt / t_prob / t_pes)</option>
     </select>
@@ -110,6 +110,8 @@
         <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">i (Origen) <span title="Número del suceso de origen." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
         <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">j (Destino) <span title="Número del suceso de destino." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
         <th id="th-dur-av" style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">Duración <span title="Duración de la actividad (días)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th id="th-prob-av" style="display:none;text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">t_prob <span title="Tiempo más probable (caso normal)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th id="th-pes-av" style="display:none;text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">t_pes <span title="Tiempo pesimista (peor caso)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
         <th style="text-align:center;padding:6px;border-bottom:2px solid #1f6f53;">Acción</th>
       </tr></thead>
       <tbody id="actividades-body"></tbody>

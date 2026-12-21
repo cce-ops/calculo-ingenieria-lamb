@@ -133,15 +133,38 @@
     });
   };
 
+  window.app.cambiarTipoDuracionAvanzado = function () {
+    var select = $("tipo-duracion-avanzado");
+    if (!select) return;
+    var tipo = select.value;
+    var thDur = $("th-dur-av"), thProb = $("th-prob-av"), thPes = $("th-pes-av");
+    if (thDur) thDur.textContent = tipo === "fija" ? "Duración" : "t_opt";
+    if (thProb) thProb.style.display = tipo === "fija" ? "none" : "";
+    if (thPes) thPes.style.display = tipo === "fija" ? "none" : "";
+    var body = $("actividades-body");
+    if (!body) return;
+    Array.prototype.forEach.call(body.rows, function (tr) {
+      var inputs = tr.querySelectorAll("input");
+      if (inputs.length < 6) return;
+      if (inputs[4]) inputs[4].parentElement.style.display = tipo === "fija" ? "none" : "";
+      if (inputs[5]) inputs[5].parentElement.style.display = tipo === "fija" ? "none" : "";
+      if (inputs[3]) inputs[3].placeholder = tipo === "fija" ? "Días" : "";
+    });
+  };
+
   window.app.addActividad = function (id, i, j, dur) {
+    var tipo = $("tipo-duracion-avanzado") ? $("tipo-duracion-avanzado").value : "fija";
     var body = $("actividades-body"), tr = document.createElement("tr");
     var c1 = td(); c1.appendChild(inp("text", id || "", "A"));
     var c2 = td(); c2.appendChild(inp("number", i != null ? i : "", "", "right"));
     var c3 = td(); c3.appendChild(inp("number", j != null ? j : "", "", "right"));
     var c4 = td(); c4.appendChild(inp("number", dur != null ? dur : "", "", "right"));
-    var c5 = td("padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:center;");
-    c5.appendChild(delBtn(function () { tr.remove(); }));
-    [c1,c2,c3,c4,c5].forEach(function (c) { tr.appendChild(c); });
+    var c5 = td(); c5.appendChild(inp("number", dur != null ? dur : "", "", "right"));
+    var c6 = td(); c6.appendChild(inp("number", dur != null ? dur : "", "", "right"));
+    if (tipo === "fija") { c5.style.display = "none"; c6.style.display = "none"; }
+    var c7 = td("padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:center;");
+    c7.appendChild(delBtn(function () { tr.remove(); }));
+    [c1,c2,c3,c4,c5,c6,c7].forEach(function (c) { tr.appendChild(c); });
     body.appendChild(tr);
   };
 
@@ -173,6 +196,13 @@
       app.addActividad("D", 2, 5, 6);
       app.addActividad("B'", 3, 5, 0);
       app.addActividad("C'", 4, 5, 0);
+    }
+    app.cambiarTipoDuracionAvanzado();
+    if ($("fecha-inicio-av") && !$("fecha-inicio-av").value) {
+      var hoy = new Date();
+      $("fecha-inicio-av").value = hoy.getFullYear() + "-" +
+        String(hoy.getMonth() + 1).padStart(2, "0") + "-" +
+        String(hoy.getDate()).padStart(2, "0");
     }
     if ($("evm-act-body") && $("evm-act-body").rows.length === 0) {
       app.addActividadEVM("A", 10, 100, 100);
@@ -296,27 +326,38 @@
     msg.textContent = "Calculando…";
 
     if (m === "avanzado") {
+      var usarPertAv = $("tipo-duracion-avanzado").value === "pert";
       var actividades = [];
       Array.prototype.forEach.call($("actividades-body").rows, function (tr) {
         var x = tr.querySelectorAll("input");
-        if (x.length >= 4 && x[0].value.trim()) {
-          actividades.push({
+        if (x.length >= 6 && x[0].value.trim() && x[1].value !== "" && x[2].value !== "") {
+          var act = {
             id: x[0].value.trim(),
-            suceso_inicio: parseInt(x[1].value),
-            suceso_fin: parseInt(x[2].value),
-            duracion: parseFloat(x[3].value) || 0
-          });
+            suceso_inicio: parseInt(x[1].value, 10),
+            suceso_fin: parseInt(x[2].value, 10)
+          };
+          if (usarPertAv) {
+            act.t_opt = parseFloat(x[3].value) || 0;
+            act.t_prob = parseFloat(x[4].value) || 0;
+            act.t_pes = parseFloat(x[5].value) || 0;
+          } else {
+            act.duracion = parseFloat(x[3].value) || 0;
+          }
+          actividades.push(act);
         }
       });
       if (!actividades.length) { msg.textContent = "Añade al menos una actividad."; return; }
-      fetch(apiUrl("/planificador/calcular"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({modo:"avanzado", actividades:actividades}) })
+      var fechaAv = $("fecha-inicio-av") ? $("fecha-inicio-av").value : "";
+      fetch(apiUrl("/planificador/calcular"), { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({modo:"avanzado", actividades:actividades, usar_pert:usarPertAv, fecha_inicio:fechaAv}) })
         .then(function(res){ if(!res.ok) return res.text().then(function(t){throw new Error("HTTP "+res.status+": "+t);}); return res.json(); })
         .then(function(r){
           msg.textContent="";
           window.app._ultimoResultado = r;
           if (r.error) { $("resumen-plan-zad").innerHTML = '<div class="bad">'+r.mensaje+'</div>'; return; }
-          $("resumen-plan-zad").innerHTML = '<strong>Duración total:</strong> '+r.duracion_proyecto+' días laborables';
-          $("duracion-zad").textContent = r.duracion_proyecto;
+          var durZad = Number(r.duracion_proyecto)||0;
+          var durTxt = Math.abs(durZad - Math.round(durZad)) < 1e-9 ? String(Math.round(durZad)) : durZad.toFixed(2);
+          $("resumen-plan-zad").innerHTML = '<strong>Duración total:</strong> '+durTxt+' días laborables';
+          $("duracion-zad").textContent = durTxt;
           app.dibujarPERT(r, "pert-avanzado");
 
           // Matriz de Zaderenko
@@ -343,7 +384,7 @@
           // Tiempos PERT
           var tp = $("pert-tiempos-av");
           if (tp) tp.innerHTML = tablaHTML(["Actividad","tm","to","tp","te","σ²"],
-            (r.tabla_pert||[]).map(function(f){return [f.Actividad,f.tm,f.to,f.tp,f.te.toFixed(2),f.var.toFixed(3)];}));
+            (r.tabla_pert||[]).map(function(f){return [f.Actividad, f.tm, f.to, f.tp, Number(f.te).toFixed(2), Number(f.var).toFixed(3)];}));
           var trs = $("pert-resumen-av");
           if (trs) trs.innerHTML = '<strong>Camino crítico:</strong> '+r.camino_critico+' · <strong>Varianza:</strong> '+(r.varianza||0).toFixed(3)+' · <strong>σ:</strong> '+(r.sigma||0).toFixed(3);
 
@@ -495,20 +536,31 @@
     }
   };
 
+  function evmCell(v) {
+    return (v === undefined || v === null) ? "—" : v;
+  }
+
   function renderMetricasEVM(dest, m, porActividad) {
     var kpis = ["BAC","PV","EV","AC","SV","CV","SPI","CPI","EAC","ETC","VAC","TCPI"];
     var h = '<div class="grid">';
     kpis.forEach(function(k){
       var v = m[k];
       var esPct = (k==="SPI"||k==="CPI"||k==="TCPI");
-      h += '<div class="kpi"><div class="v" style="font-size:18px">'+(typeof v==="number"?v.toLocaleString("es-ES",{minimumFractionDigits:esPct?3:2,maximumFractionDigits:esPct?3:2}):v)+'</div><div class="l">'+k+'</div></div>';
+      var txt = typeof v==="number" ? v.toLocaleString("es-ES",{minimumFractionDigits:esPct?3:2,maximumFractionDigits:esPct?3:2}) : evmCell(v);
+      h += '<div class="kpi"><div class="v" style="font-size:18px">'+txt+'</div><div class="l">'+k+'</div></div>';
     });
     h += '</div>';
     if (m.interpretacion) h += '<div class="okbox" style="margin-top:10px">'+m.interpretacion.resumen+'</div>';
     if (m.conclusion) h += '<div class="okbox" style="margin-top:10px">'+m.conclusion+'</div>';
     if (porActividad && m.factor_tcpi) h += '<div class="small" style="margin-top:8px">Eficiencia requerida: multiplicar la eficiencia observada por <strong>'+m.factor_tcpi+'</strong>.</div>';
-    h += tablaHTML(["Período","% Plan","% Real","PV (€)","EV (€)","AC (€)","SV (€)","CV (€)","SPI","CPI"],
-      (m.filas||[]).map(function(f){return [f.Periodo||f.Actividad, f["Plan %"]!=null?f["Plan %"]:f["Plan al control %"], f["Real %"], f.PV, f.EV, f.AC, f.SV, f.CV, f.SPI, f.CPI];}));
+    if (porActividad) {
+      h += tablaHTML(["Actividad","Coste planificado (€)","% Plan al control","% Real","PV (€)","EV (€)"],
+        (m.filas||[]).map(function(f){return [evmCell(f.Actividad), evmCell(f["Coste Planificado"]), evmCell(f["Plan al control %"]), evmCell(f["Real %"]), evmCell(f.PV), evmCell(f.EV)];}));
+      h += '<div class="small" style="margin-top:6px">El AC y los índices SV, CV, SPI y CPI se calculan sobre el total del proyecto, no por actividad.</div>';
+    } else {
+      h += tablaHTML(["Período","% Plan","% Real","PV (€)","EV (€)","AC (€)","SV (€)","CV (€)","SPI","CPI"],
+        (m.filas||[]).map(function(f){return [evmCell(f.Periodo||f.Actividad), evmCell(f["Plan %"]!=null?f["Plan %"]:f["Plan al control %"]), evmCell(f["Real %"]), evmCell(f.PV), evmCell(f.EV), evmCell(f.AC), evmCell(f.SV), evmCell(f.CV), evmCell(f.SPI), evmCell(f.CPI)];}));
+    }
     $(dest).innerHTML = h;
   }
 
