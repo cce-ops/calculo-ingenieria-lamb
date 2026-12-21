@@ -1,0 +1,12 @@
+<div class="row" style="margin-bottom:10px">
+  <div class="col" style="flex:1 1 auto">
+    <a href="/tools?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
+  </div>
+</div>
+<div class="tabs5">
+  <a href="{{ '/demo/phd-tarifa' if session_token == 'demo' else '/tools/phd-tarifa' }}?session={{ session_token }}" class="{{ 'active' if pagina == 'phd-tarifa' else '' }}">💶 PHD y Tarifa</a>
+  <a href="{{ '/demo/prestamo' if session_token == 'demo' else '/tools/prestamo' }}?session={{ session_token }}" class="{{ 'active' if pagina == 'prestamo' else '' }}">🏦 Préstamo Francés y TAE</a>
+  <a href="{{ '/demo/punto-equilibrio' if session_token == 'demo' else '/tools/punto-equilibrio' }}?session={{ session_token }}" class="{{ 'active' if pagina == 'punto-equilibrio' else '' }}">⚖️ Punto de Equilibrio</a>
+  <a href="{{ '/demo/financiacion' if session_token == 'demo' else '/tools/financiacion' }}?session={{ session_token }}" class="{{ 'active' if pagina == 'financiacion' else '' }}">💰 Financiación y VAN</a>
+  <a href="{{ '/demo/restaurante' if session_token == 'demo' else '/tools/restaurante' }}?session={{ session_token }}" class="{{ 'active' if pagina == 'restaurante' else '' }}">💰 Costes / Restaurante</a>
+</div>

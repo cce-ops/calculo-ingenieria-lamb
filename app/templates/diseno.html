@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Diseño de Producto — PDS, AMFE, Ishikawa, QFD{% endblock %}
+{% block header_title %}🛠️ Diseño de Producto{% endblock %}
+{% block header_sub %}PDS, AMFE, Diagrama Ishikawa y Casa de la Calidad (QFD){% endblock %}
+{% block extra_head %}
+<style>
+  .diseno-info { background: #f9fafb; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; font-size: 0.85rem; line-height: 1.45; }
+  .diseno-info strong { display: block; margin-bottom: 4px; font-size: 0.9rem; color: var(--text); }
+  .diseno-info ul { margin: 6px 0 0; padding-left: 20px; }
+  .diseno-info li { margin-bottom: 2px; color: var(--text); }
+  .diseno-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .diseno-card h2 { color: var(--text); margin-top: 0; font-size: 1.3rem; }
+  .diseno-card p { color: var(--muted); margin-bottom: 16px; }
+  .diseno-label { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 6px; display: block; }
+  .diseno-input, .diseno-textarea, .diseno-select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: var(--text); margin-bottom: 16px; font-size: 0.95rem; font-family: inherit; }
+  .diseno-textarea { resize: vertical; min-height: 60px; }
+  .diseno-btn { background: var(--primary); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; width: auto; transition: background 0.15s; margin-right: 8px; margin-bottom: 8px; }
+  .diseno-btn:hover:not(:disabled) { background: var(--primary-dark); }
+  .diseno-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .diseno-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; color: var(--text); }
+  .diseno-table th, .diseno-table td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+  .diseno-table th { background: #f9fafb; font-weight: 700; color: #4b5563; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .diseno-table tr:nth-child(even) { background: #f9fafb; }
+  .diseno-npr { font-weight: bold; }
+  .diseno-npr-urgente { color: var(--bad); }
+  .diseno-npr-media { color: var(--warn); }
+  .diseno-npr-bajo { color: var(--ok); }
+  .diseno-result { margin-top: 16px; background: #f9fafb; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .diseno-punto { margin-left: 20px; margin-top: 4px; color: var(--muted); font-size: 0.9rem; }
+  .diseno-ejemplo { color: var(--muted); font-size: 0.85rem; font-style: italic; margin-top: 4px; }
+  .diseno-qfd-seccion { margin-top: 20px; }
+  .diseno-qfd-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .diseno-expander { border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; padding: 10px 14px; margin-bottom: 16px; }
+  .diseno-expander summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--text); }
+  .diseno-expander[open] summary { margin-bottom: 10px; }
+  .diseno-expander .diseno-info { background: transparent; border: none; padding: 0; margin: 0; }
+  .qfd-seccion-titulo { font-size: 15px; font-weight: 700; color: var(--text); margin: 18px 0 8px; }
+  .qfd-gestion { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 10px 0 6px; }
+  .qfd-box { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 14px; }
+  .qfd-box-title { font-weight: 700; font-size: 13px; margin-bottom: 10px; color: var(--text); }
+  .qfd-box .diseno-label { font-size: 12px; font-weight: 600; }
+  .qfd-box .diseno-input, .qfd-box .diseno-select { margin-bottom: 10px; padding: 6px 8px; font-size: 13px; }
+  .qfd-box .diseno-btn { width: 100%; margin-right: 0; margin-bottom: 0; }
+  .qfd-matriz th { text-align: center; }
+  .qfd-matriz th:first-child, .qfd-matriz th:nth-child(2) { text-align: left; }
+  .qfd-matriz td { padding: 4px 6px; }
+  .qfd-celda { width: 100%; min-width: 70px; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: var(--text); font-size: 12.5px; font-family: inherit; }
+  .qfd-celda-num { width: 72px; text-align: center; }
+  .qfd-celda-rel { width: 64px; text-align: center; }
+  .qfd-fila-borrar { background: none; border: none; color: var(--bad); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+  .qfd-fila-borrar:hover { background: #fef2f2; border-radius: 6px; }
+  .qfd-anadir-fila { background: none; border: 1px dashed #cbd5e1; color: var(--primary); cursor: pointer; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 6px; width: 100%; margin-top: 6px; }
+  .qfd-anadir-fila:hover { background: #f0fdf4; border-color: var(--primary); }
+  .hidden { display: none !important; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col" style="flex:1 1 auto">
+    <a href="/tools?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="app.sub('pds')" id="tab-pds">📋 PDS</button>
+  <button class="tab" onclick="app.sub('amfe')" id="tab-amfe">⚠️ AMFE</button>
+  <button class="tab" onclick="app.sub('ishikawa')" id="tab-ishikawa">🐟 Ishikawa</button>
+  <button class="tab" onclick="app.sub('qfd')" id="tab-qfd">🏠 QFD</button>
+</div>
+
+<!-- ============ PDS ============ -->
+<div id="sub-pds">
+  <div class="diseno-card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Especificaciones de Diseño de Producto</div>
+    <div class="diseno-info">
+      <strong>¿Cómo funciona esta evaluación? (Caja Blanca)</strong>
+      <ul>
+        <li><strong>Lo que hace el sistema:</strong> El modelo de IA analiza semánticamente tu frase buscando dos cosas críticas:</li>
+        <li class="diseno-punto">1. <strong>Ausencia de ambigüedad:</strong> Penaliza adjetivos subjetivos como "fácil", "resistente", "bonito".</li>
+        <li class="diseno-punto">2. <strong>Presencia de métricas:</strong> Busca activamente números, unidades de medida (kg, mm, W), normativas (ISO, UNE) o condiciones de verificación claras.</li>
+      </ul>
+    </div>
+    <p class="small">Introduce una especificación para comprobar si es medible y verificable.</p>
+    <label class="diseno-label">Requisito PDS:</label>
+    <textarea id="pds-texto" class="diseno-textarea" placeholder="Ej: La estructura soportará una carga vertical de al menos 2,0 kN…"></textarea>
+    <button class="diseno-btn" onclick="app.calcDiseno('pds')">Evaluar PDS</button>
+    <div id="res-pds" class="diseno-result">—</div>
+  </div>
+</div>
+
+<!-- ============ AMFE ============ -->
+<div id="sub-amfe" class="hidden">
+  <div class="diseno-card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Análisis Modal de Fallos y Efectos (AMFE)</div>
+    <p class="small">Tabla de autoevaluación para componentes y modos de fallo.</p>
+    <table class="diseno-table">
+      <thead>
+        <tr><th>Componente</th><th>Modo de fallo</th><th>Severidad (S)</th><th>Ocurrencia (O)</th><th>Detección (D)</th></tr>
+      </thead>
+      <tbody id="filas-amfe">
+        <tr><td><input class="diseno-input" placeholder="Bisagra"></td><td><input class="diseno-input" placeholder="Rotura"></td><td><input class="diseno-input" type="number" value="7"></td><td><input class="diseno-input" type="number" value="4"></td><td><input class="diseno-input" type="number" value="6"></td></tr>
+        <tr><td><input class="diseno-input" placeholder="Tornillo"></td><td><input class="diseno-input" placeholder="Aflojamiento"></td><td><input class="diseno-input" type="number" value="8"></td><td><input class="diseno-input" type="number" value="5"></td><td><input class="diseno-input" type="number" value="6"></td></tr>
+      </tbody>
+    </table>
+    <div class="diseno-qfd-btns">
+      <button class="diseno-btn diseno-btn-sm" onclick="app.addFilaAMFE()" style="width:auto;">+ Añadir fila</button>
+      <button class="diseno-btn" onclick="app.calcDiseno('amfe')">Calcular Riesgos AMFE</button>
+    </div>
+    <div id="res-amfe" class="diseno-result">—</div>
+  </div>
+</div>
+
+<!-- ============ Ishikawa ============ -->
+<div id="sub-ishikawa" class="hidden">
+  <div class="diseno-card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Diagrama Causa-Efecto (Ishikawa)</div>
+    <div class="diseno-info">
+      <strong>¿Cómo funciona este cálculo? (Caja Blanca)</strong>
+      <ul>
+        <li><strong>Lo que hace el sistema:</strong> La IA actúa como un filtro de calidad de redacción técnica. Al leer tu causa, escanea si ha usado adjetivos que emiten un "juicio de valor" (ej. ineficiente, desastroso, malo). Si los encuentra, te obligará a reformular la causa hacia un <strong>hecho físico, medible u observable</strong> (ej. "el operario no tiene el manual", "el par de apriete no se verifica").</li>
+      </ul>
+    </div>
+    <p class="small">Verifica que las causas identificadas están redactadas como <strong>hechos verificables</strong> (ej: 'tinta con baja viscosidad') y no como <strong>juicios de valor</strong> (ej: 'tinta mala').</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <div class="diseno-qfd-col">
+        <label class="diseno-label">Categoría (6M):</label>
+        <select id="ishikawa-categoria" class="diseno-select">
+          <option>Materiales</option><option>Métodos</option><option>Maquinaria</option><option>Mano de obra</option><option>Medio ambiente</option><option>Medición</option>
+        </select>
+      </div>
+      <div class="diseno-qfd-col" style="flex:2 1 300px;">
+        <label class="diseno-label">Redacción de la causa:</label>
+        <input id="ishikawa-causa" class="diseno-input" placeholder="Ej: Par de apriete no controlado en la línea 2" />
+      </div>
+    </div>
+    <button class="diseno-btn" onclick="app.calcDiseno('ishikawa')">Evaluar Causa</button>
+    <div id="res-ishikawa" class="diseno-result">—</div>
+  </div>
+</div>
+
+<!-- ============ QFD ============ -->
+<div id="sub-qfd" class="hidden">
+  <div class="diseno-card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">🏠 Casa de la Calidad (QFD)</div>
+
+    <details class="diseno-expander">
+      <summary>ℹ️ ¿Cómo funciona este cálculo? (Caja Blanca)</summary>
+      <div class="diseno-info">
+        <ul>
+          <li><strong>Lo que hace el algoritmo matemáticamente:</strong></li>
+          <li><strong>Suma Producto:</strong> Por cada columna técnica (CÓMO), toma el valor de relación (0, 1, 3 o 9) y lo multiplica por la "Importancia" del QUÉ de esa fila. Luego suma toda la columna para obtener la <strong>Puntuación Absoluta</strong>.</li>
+          <li><strong>Proporción:</strong> El valor absoluto por sí solo no tiene un límite máximo (depende de cuántas filas añadas). Lo que importa es la prioridad. Por eso, el sistema suma todas las puntuaciones absolutas de todas las características técnicas para calcular qué <strong>Porcentaje de Importancia Relativa (%)</strong> representa cada una sobre el esfuerzo total del diseño.</li>
+        </ul>
+      </div>
+    </details>
+
+    <p class="small">Construye tu matriz gestionando tus propias columnas (CÓMOs) y filas (QUÉs).</p>
+
+    <div class="qfd-seccion-titulo">🛠️ 1. Gestión de Requisitos Técnicos (Columnas CÓMO)</div>
+    <div class="qfd-gestion">
+      <div class="qfd-box">
+        <div class="qfd-box-title">Añadir nuevo CÓMO</div>
+        <label class="diseno-label" for="qfd-nuevo-como">Nombre de la característica:</label>
+        <input id="qfd-nuevo-como" class="diseno-input" placeholder="Ej: Rugosidad (µm)">
+        <button class="diseno-btn" onclick="app.qfdAnadirComo()">➕ Añadir Columna</button>
+      </div>
+      <div class="qfd-box">
+        <div class="qfd-box-title">Renombrar un CÓMO</div>
+        <label class="diseno-label" for="qfd-renombrar-sel">Columna a modificar:</label>
+        <select id="qfd-renombrar-sel" class="diseno-select"></select>
+        <label class="diseno-label" for="qfd-renombrar-nombre">Nuevo nombre:</label>
+        <input id="qfd-renombrar-nombre" class="diseno-input" placeholder="Ej: Nivel sonoro (dB)">
+        <button class="diseno-btn" onclick="app.qfdRenombrarComo()">✏️ Renombrar Columna</button>
+      </div>
+      <div class="qfd-box">
+        <div class="qfd-box-title">Eliminar un CÓMO</div>
+        <label class="diseno-label" for="qfd-eliminar-sel">Columna a borrar:</label>
+        <select id="qfd-eliminar-sel" class="diseno-select"></select>
+        <button class="diseno-btn" onclick="app.qfdEliminarComo()">🗑️ Eliminar Columna</button>
+      </div>
+    </div>
+    <div id="qfd-aviso" style="font-size:12.5px;margin:4px 0 0;"></div>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+
+    <div class="qfd-seccion-titulo">🟦 2. Cuerpo de la Matriz (Relaciones QUÉ - CÓMO)</div>
+    <p class="small">Puedes <strong>añadir nuevas filas (QUÉs)</strong> con el botón <strong>+ Añadir fila QUÉ</strong> en la parte inferior de la tabla. Valores de relación permitidos: <strong>9 = Fuerte</strong>, <strong>3 = Media</strong>, <strong>1 = Débil</strong> y <strong>0 = Ninguna</strong>.</p>
+    <div style="overflow-x:auto">
+      <table class="diseno-table qfd-matriz" id="qfd-matriz">
+        <thead id="qfd-matriz-head"></thead>
+        <tbody id="qfd-matriz-body"></tbody>
+      </table>
+    </div>
+    <button class="qfd-anadir-fila" onclick="app.qfdAnadirFila()">+ Añadir fila QUÉ</button>
+
+    <div class="qfd-seccion-titulo">📊 3. Resultados Técnicos (Base de la Casa)</div>
+    <button class="diseno-btn" onclick="app.qfdCalcular()">Verificar Cálculos QFD y Generar Top-5</button>
+    <div id="res-qfd" class="diseno-result">—</div>
+  </div>
+</div>
+
+<script src="/static/diseno.js"></script>
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+{% endblock %}

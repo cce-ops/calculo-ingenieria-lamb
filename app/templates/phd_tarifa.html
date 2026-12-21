@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}PHD y Tarifa Final{% endblock %}
+{% block header_title %}💶 PHD y Tarifa Final{% endblock %}
+{% block header_sub %}Precio Hora Directa, Precio Hora Total y Tarifa Final al cliente (con/sin IVA){% endblock %}
+{% block content %}
+{% include "nav.html" %}
+<div class="card">
+  <p class="small">Introduce los parámetros de costes y la app calcula el precio hora directo, el precio hora total y la tarifa final al cliente, con su desglose.</p>
+  <details class="ayuda">
+    <summary>ℹ️ Ayuda y fórmulas</summary>
+    <div class="formula">PHD = (S + SS + OCD) / H<br>PHT = (1 + δ) · α · PHD<br>Tarifa sin IVA = PHT · [1 + m(1 + tIS)]<br>Tarifa con IVA = Tarifa sin IVA · (1 + IVA)</div>
+    <p class="small"><strong>S</strong>: salario bruto anual del técnico · <strong>SS</strong>: aportación patronal (31,57 % por defecto en oficina/consultoría) · <strong>OCD</strong>: otros costes directos anualizados · <strong>H</strong>: horas trabajadas al año (1600–1800) · <strong>α</strong>: horas totales / productivas (1,2–1,5) · <strong>δ</strong>: costes indirectos / directos (~1,4 en ingeniería) · <strong>m</strong>: margen (~9 %) · <strong>tIS</strong>: Impuesto de Sociedades (25 % general, 24 % PYME, 21 % microempresa, 15 % nueva creación) · <strong>IVA</strong>: 21 % servicios de ingeniería, se repercute al cliente (no es coste).</p>
+    <p class="small">Ejemplo del documento: S=30.000 €, H=1700 h, OCD=1200 €, SS=31,57 %, α=1,25, δ=1,4, m=9 %, tIS=24 % → PHD 23,92 €/h · PHT 71,76 €/h · Tarifa sin IVA 79,77 €/h · con IVA 96,52 €/h.</p>
+  </details>
+
+  <div class="grid">
+    <div><label>Salario bruto anual S (€) <span class="help-q" title="Salario bruto anual del técnico, antes de IRPF y cotizaciones.">?</span></label><input id="S" type="number" value="30000" /></div>
+    <div><label>Seguridad Social patronal (%) <span class="help-q" title="Aportación de la empresa. 31,57 % típico en oficina/consultoría de ingeniería (2025).">?</span></label><input id="ss_pct" type="number" step="0.01" value="31.57" /></div>
+    <div><label>Otros costes directos OCD (€) <span class="help-q" title="Formación, EPI, licencias profesionales, material técnico…">?</span></label><input id="ocd" type="number" value="1200" /></div>
+    <div><label>Horas trabajadas H <span class="help-q" title="Típicamente 1600–1800 h/año, excluyendo vacaciones y festivos.">?</span></label><input id="h" type="number" value="1700" /></div>
+    <div><label>Coeficiente α <span class="help-q" title="Horas totales / horas productivas. Típico 1,2–1,5.">?</span></label><input id="alfa" type="number" step="0.05" value="1.25" /></div>
+    <div><label>Coeficiente δ <span class="help-q" title="Costes indirectos / costes directos. Típico 0,5–1,5 (ingeniería ~1,4).">?</span></label><input id="delta" type="number" step="0.05" value="1.4" /></div>
+    <div><label>Margen m (%) <span class="help-q" title="Beneficio empresarial deseado sobre el precio hora total. Típico ~9 %.">?</span></label><input id="m" type="number" step="0.5" value="9" /></div>
+    <div><label>tIS (%) <span class="help-q" title="25 % general · 24 % PYME · 21 % microempresa · 15 % empresa nueva creación.">?</span></label><input id="tis" type="number" value="24" /></div>
+    <div><label>IVA (%) <span class="help-q" title="IVA general servicios de ingeniería 21 %. Se repercute al cliente.">?</span></label><input id="iva" type="number" value="21" /></div>
+  </div>
+  <div style="margin-top:14px"><button class="btn pri" onclick="calc()">Calcular</button></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">📊 Resultados</div>
+  <div class="grid" id="resultados"></div>
+  <div id="desglose" class="result-note" style="margin-top:12px">—</div>
+</div>
+
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+<script src="/static/phd_tarifa.js"></script>
+{% endblock %}

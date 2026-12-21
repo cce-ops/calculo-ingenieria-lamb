@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Cálculo e Ingeniería — Herramientas{% endblock %}
+{% block header_title %}🧮 Cálculo e Ingeniería{% endblock %}
+{% block header_sub %}Elige la herramienta que quieres usar{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="font-size:14px;font-weight:700;margin-bottom:10px">📐 Proyectos y diseño</div>
+  <div class="grid">
+    <div class="card" style="padding:0">
+      <div style="padding:16px;border-bottom:1px solid #e5e7eb"><strong style="font-size:14px">💰 Viabilidad</strong></div>
+      <div style="padding:12px 16px;font-size:12.5px;color:#6b7280">VAN, TIR y Payback para proyectos de inversión.</div>
+      <div style="padding:12px 16px"><a href="/tools/viabilidad?session={{ session_token }}" class="btn pri btn-sm" style="text-decoration:none;display:inline-block">Abrir Viabilidad</a></div>
+    </div>
+    <div class="card" style="padding:0">
+      <div style="padding:16px;border-bottom:1px solid #e5e7eb"><strong style="font-size:14px">📊 Planificador</strong></div>
+      <div style="padding:12px 16px;font-size:12.5px;color:#6b7280">PERT/CPM, camino crítico, Zaderenko, EVM y Gantt.</div>
+      <div style="padding:12px 16px"><a href="/tools/planificador?session={{ session_token }}" class="btn pri btn-sm" style="text-decoration:none;display:inline-block">Abrir Planificador</a></div>
+    </div>
+    <div class="card" style="padding:0">
+      <div style="padding:16px;border-bottom:1px solid #e5e7eb"><strong style="font-size:14px">🛠️ Diseño de Producto</strong></div>
+      <div style="padding:12px 16px;font-size:12.5px;color:#6b7280">PDS, AMFE, Ishikawa y QFD (casa de la calidad).</div>
+      <div style="padding:12px 16px"><a href="/tools/diseno?session={{ session_token }}" class="btn pri btn-sm" style="text-decoration:none;display:inline-block">Abrir Diseño</a></div>
+    </div>
+  </div>
+
+  <div style="font-size:14px;font-weight:700;margin:18px 0 10px">💶 Validación financiera y de costes</div>
+  <div class="grid">
+    <div class="card"><strong>💶 PHD y Tarifa Final</strong><p class="small">Precio Hora Directa, PHT y tarifa con/sin IVA.</p><a class="btn btn-sm pri" style="text-decoration:none;display:inline-block" href="/tools/phd-tarifa?session={{ session_token }}">Abrir</a></div>
+    <div class="card"><strong>🏦 Préstamo Francés y TAE</strong><p class="small">Cuota, cuadro de amortización y equivalencia TIN↔TAE.</p><a class="btn btn-sm pri" style="text-decoration:none;display:inline-block" href="/tools/prestamo?session={{ session_token }}">Abrir</a></div>
+    <div class="card"><strong>⚖️ Punto de Equilibrio</strong><p class="small">PE clásico y con beneficio objetivo.</p><a class="btn btn-sm pri" style="text-decoration:none;display:inline-block" href="/tools/punto-equilibrio?session={{ session_token }}">Abrir</a></div>
+    <div class="card"><strong>💰 Financiación y VAN</strong><p class="small">Comparar al contado vs préstamo.</p><a class="btn btn-sm pri" style="text-decoration:none;display:inline-block" href="/tools/financiacion?session={{ session_token }}">Abrir</a></div>
+    <div class="card"><strong>💰 Costes / Restaurante</strong><p class="small">PHD, δ, α, PE, beneficio, IS y PR.</p><a class="btn btn-sm pri" style="text-decoration:none;display:inline-block" href="/tools/restaurante?session={{ session_token }}">Abrir</a></div>
+  </div>
+
+  {% if is_instructor %}
+  <div class="okbox" style="margin-top:12px">
+    <strong>Profesorado:</strong> desde el <a href="/dashboard?session={{ session_token }}" style="color:var(--primary);text-decoration:underline">panel de control</a> puedes ver el roster, calificar y enviar notas a Atenea.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

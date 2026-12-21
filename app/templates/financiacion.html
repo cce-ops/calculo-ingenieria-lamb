@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Financiación y VAN con Préstamo{% endblock %}
+{% block header_title %}💰 Financiación y VAN con Préstamo{% endblock %}
+{% block header_sub %}Compara pagar al contado frente a pedir un préstamo (VAN, TIR y apalancamiento){% endblock %}
+{% block content %}
+{% include "nav.html" %}
+<div class="card">
+  <p class="small">Compara el proyecto <strong>sin financiación</strong> (al contado) frente a <strong>con préstamo</strong> para decidir si conviene pedir crédito.</p>
+  <div class="grid">
+    <div><label>Inversión / Capital C₀ (€) <span class="help-q" title="Capital prestado al inicio (año 0).">?</span></label><input id="c0" type="number" value="18000" /></div>
+    <div><label>TIN anual (%) <span class="help-q" title="Tipo de interés nominal anual declarado por el banco.">?</span></label><input id="tin" type="number" step="0.1" value="7" /></div>
+    <div><label>Plazo del préstamo (años) <span class="help-q" title="Número de periodos (anual).">?</span></label><input id="n_anios" type="number" value="6" /></div>
+    <div><label>TMAR / descuento (%) <span class="help-q" title="Tasa Mínima Aceptable de Rentabilidad: rentabilidad mínima exigida.">?</span></label><input id="tmar" type="number" step="0.5" value="10" /></div>
+    <div><label>Flujo anual operativo neto (€) <span class="help-q" title="Flujo de caja operativo anual antes de pagar la cuota.">?</span></label><input id="flujo_anual" type="number" value="5000" /></div>
+    <div><label>Años de vida del proyecto</label><input id="anios_op" type="number" value="6" /></div>
+  </div>
+  <div style="margin-top:12px"><button class="btn pri" onclick="calc()">Calcular financiación</button></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">1. Cuota anual del préstamo</div>
+  <div class="grid" id="cuota"></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">2. Cuadro de amortización del préstamo</div>
+  <div class="tabla-scroll" id="amort">—</div>
+</div>
+
+<div class="card">
+  <div class="chart-title">3. Flujo de caja neto anual (con préstamo)</div>
+  <div class="grid" id="flujo"></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">4. Comparación de VAN: sin vs con financiación <span class="help-q" title="VAN sin = −C₀ + Σ(flujo/(1+TMAR)ᵗ). VAN con = Σ((flujo−cuota)/(1+TMAR)ᵗ), año 0 cubierto por el préstamo.">?</span></div>
+  <div class="grid" id="vanes"></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">5. ¿Pagar al contado o pedir préstamo?</div>
+  <p class="small" id="conclusion"></p>
+  <div class="chart-title">6. ¿Convendría pedir préstamo para vuestro proyecto?</div>
+  <div class="grid" id="comparativa"></div>
+  <p class="small" id="recomendacion"></p>
+  <canvas id="grafica" style="width:100%;height:250px"></canvas>
+</div>
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+<script src="/static/financiacion.js"></script>
+{% endblock %}

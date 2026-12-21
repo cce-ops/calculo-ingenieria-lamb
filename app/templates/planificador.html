@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Planificador — PERT/CPM, Zaderenko y EVM{% endblock %}
+{% block header_title %}📊 Planificador de Proyectos{% endblock %}
+{% block header_sub %}PERT, CPM, Gantt, Zaderenko y Gestión del Valor Ganado (EVM){% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col" style="flex:1 1 auto">
+    <a href="/tools?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="app.modo('basico')" id="tab-basico">🟢 Modo Básico (PERT/CPM)</button>
+  <button class="tab" onclick="app.modo('avanzado')" id="tab-avanzado">🔵 Modo Avanzado (Zaderenko)</button>
+  <button class="tab" onclick="app.modo('evm')" id="tab-evm">📈 EVM (Gestión del Valor Ganado)</button>
+</div>
+
+<!-- ============ MODO BÁSICO ============ -->
+<div id="panel-basico">
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">1. Datos de entrada</div>
+
+    <label>Tipo de duración</label>
+    <select id="tipo-duracion-basico" onchange="app.cambiarTipoDuracion('basico')">
+      <option value="fija">Duración fija (días)</option>
+      <option value="pert" selected>PERT (t_opt / t_prob / t_pes)</option>
+    </select>
+
+    <div style="display:flex;gap:8px;margin:12px 0 8px;align-items:center;">
+      <button class="btn btn-sm pri" type="button" onclick="app.addTarea()">+ Añadir actividad</button>
+    </div>
+
+    <table id="tareas-table" style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead>
+        <tr style="background:#f9fafb;">
+          <th style="text-align:left;padding:6px;border-bottom:2px solid #1f6f53;">Tarea <span title="Nombre o identificador de la actividad." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+          <th id="th-dur-basico" style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">t_opt <span title="Tiempo optimista (mejor caso)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+          <th id="th-prob-basico" style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">t_prob <span title="Tiempo más probable (caso normal)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+          <th id="th-pes-basico" style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">t_pes <span title="Tiempo pesimista (peor caso)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+          <th style="text-align:left;padding:6px;border-bottom:2px solid #1f6f53;">Predecesores <span title="IDs de las tareas que deben terminar antes, separados por coma." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+          <th style="text-align:center;padding:6px;border-bottom:2px solid #1f6f53;">Acción</th>
+        </tr>
+      </thead>
+      <tbody id="tareas-body"></tbody>
+    </table>
+
+    <label style="margin-top:14px">Fecha de inicio del proyecto</label>
+    <input type="date" id="fecha-inicio" value="2026-07-06" />
+
+    <div style="margin-top:14px">
+      <button class="btn pri" onclick="app.calcPlanificador('basico')">Calcular Proyecto Básico</button>
+      <button class="btn btn-sm" onclick="app.limpiarPlanificador()">Limpiar</button>
+    </div>
+    <div id="msgPlan" class="small" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="resultado-plan-basic">
+    <div id="resumen-plan-basic" class="okbox" style="margin-bottom:12px"></div>
+
+    <div style="font-size:13px;font-weight:700;margin:10px 0 6px;">1. Diagrama PERT (sucesos y actividades)</div>
+    <div style="border:1px solid #e5e7eb;border-radius:8px;background:#fff;overflow:auto;"><canvas id="pert-basico" style="display:block;width:100%"></canvas></div>
+    <div class="small" style="margin-top:4px">Cada suceso lleva 4 datos en rombo: arriba = nº de suceso (i) · izquierda = t_i (EARLY) · derecha = t*i (LAST) · abajo (rojo) = H_i = t*i − t_i.</div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">2. Matriz de Zaderenko y holgura <span title="Hi = t*i − ti ; Hj = t*j − tj. Holgura total de la actividad: HTij = t*j − ti − dij. Si HTij = 0, es crítica (CC)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></div>
+    <div id="matriz-plan-basic" style="padding:8px;overflow:auto;">—</div>
+    <div id="holgura-plan-basic" style="padding:8px;overflow:auto;">—</div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">3. Tiempos Esperados y Varianzas PERT <span title="te = (to + 4·tm + tp) / 6 ; σ² = [(tp − to) / 6]². σ del proyecto = √Σσ² de las actividades críticas." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></div>
+    <div class="small">te = (to + 4·tm + tp) / 6 ; σ² = [(tp − to) / 6]²</div>
+    <div id="pert-tiempos-basic" style="padding:8px;overflow:auto;">—</div>
+    <div id="pert-resumen-basic" class="small"></div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">4. Calendario de Ejecución</div>
+    <div id="calendario-plan-basic" style="padding:8px;overflow:auto;">—</div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">5. Diagrama de Gantt</div>
+    <div style="border:1px solid #e5e7eb;border-radius:8px;background:#fff;overflow:auto;"><canvas id="gantt-basico" style="display:block;width:100%"></canvas></div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">6. Probabilidad de Cumplimiento</div>
+    <div class="small">t = (T* − μ) / σ ; P(cumplir) = Φ(t)</div>
+    <div id="prob-resumen-basic" style="padding:8px;overflow:auto;">—</div>
+    <div id="prob-plazos-basic" style="padding:8px;overflow:auto;">—</div>
+    <div id="prob-lectura-basic" class="small"></div>
+    <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label style="margin:0">Plazo objetivo (días laborables):</label>
+      <input type="number" id="plazo-objetivo-basic" step="1" style="width:120px" />
+      <button class="btn btn-sm" onclick="app.consultarPlazo('basic')">Consultar probabilidad</button>
+      <span id="prob-consulta-basic" class="ok"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODO AVANZADO ============ -->
+<div id="panel-avanzado" class="hidden">
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">1. Actividades suceso (i → j)</div>
+    <label>Tipo de duración</label>
+    <select id="tipo-duracion-avanzado">
+      <option value="fija" selected>Duración fija (días)</option>
+      <option value="pert">PERT (t_opt / t_prob / t_pes)</option>
+    </select>
+
+    <div style="display:flex;gap:8px;margin:12px 0 8px;align-items:center;">
+      <button class="btn btn-sm pri" type="button" onclick="app.addActividad()">+ Añadir actividad</button>
+    </div>
+
+    <table id="actividades-table" style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="background:#f9fafb;">
+        <th style="text-align:left;padding:6px;border-bottom:2px solid #1f6f53;">Actividad <span title="Nombre de la actividad (arista i → j)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">i (Origen) <span title="Número del suceso de origen." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">j (Destino) <span title="Número del suceso de destino." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th id="th-dur-av" style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">Duración <span title="Duración de la actividad (días)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></th>
+        <th style="text-align:center;padding:6px;border-bottom:2px solid #1f6f53;">Acción</th>
+      </tr></thead>
+      <tbody id="actividades-body"></tbody>
+    </table>
+
+    <label style="margin-top:14px">Fecha de inicio</label>
+    <input type="date" id="fecha-inicio-av" />
+
+    <div style="margin-top:14px">
+      <button class="btn pri" onclick="app.calcPlanificador('avanzado')">Calcular Proyecto Avanzado</button>
+      <button class="btn btn-sm" onclick="app.limpiarPlanificador()">Limpiar</button>
+    </div>
+    <div id="msgPlanZad" class="small" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="resultado-plan-zad">
+    <div id="resumen-plan-zad" class="okbox" style="margin-bottom:12px"></div>
+    <div style="font-size:13px;font-weight:700;margin:10px 0 6px;">1. Diagrama PERT</div>
+    <div style="border:1px solid #e5e7eb;border-radius:8px;background:#fff;overflow:auto;"><canvas id="pert-avanzado" style="display:block;width:100%"></canvas></div>
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">2. Matriz de Zaderenko</div>
+    <div id="tabla-plan-zad" style="padding:8px;overflow:auto;">—</div>
+    <div style="margin-top:8px"><strong>Duración del proyecto:</strong> <span id="duracion-zad" class="ok">—</span></div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">3. Cálculo de la Holgura y Camino Crítico <span title="Hi = t*i − ti ; Hj = t*j − tj. HTij = t*j − ti − dij. Si HTij = 0, es crítica (CC)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></div>
+    <div id="holgura-plan-av" style="padding:8px;overflow:auto;">—</div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">4. Tiempos Esperados y Varianzas PERT <span title="te = (to + 4·tm + tp) / 6 ; σ² = [(tp − to) / 6]²." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></div>
+    <div id="pert-tiempos-av" style="padding:8px;overflow:auto;">—</div>
+    <div id="pert-resumen-av" class="small"></div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">5. Calendario de Ejecución</div>
+    <div id="calendario-plan-av" style="padding:8px;overflow:auto;">—</div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">6. Diagrama de Gantt</div>
+    <div style="border:1px solid #e5e7eb;border-radius:8px;background:#fff;overflow:auto;"><canvas id="gantt-avanzado" style="display:block;width:100%"></canvas></div>
+
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">7. Probabilidad de Cumplimiento <span title="t = (T* − μ) / σ ; P(cumplir) = Φ(t)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></div>
+    <div id="prob-resumen-av" style="padding:8px;">—</div>
+    <div id="prob-plazos-av" style="padding:8px;overflow:auto;">—</div>
+  </div>
+</div>
+
+<!-- ============ EVM ============ -->
+<div id="panel-evm" class="hidden">
+  <div class="tabs">
+    <button class="subtab active" onclick="app.evmModo('estandar')" id="evm-tab-estandar">Modo estándar</button>
+    <button class="subtab" onclick="app.evmModo('actividad')" id="evm-tab-actividad">Modo por actividad</button>
+  </div>
+
+  <div id="evm-estandar">
+    <div class="card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">Parámetros generales</div>
+      <div class="row">
+        <div class="col"><label>BAC (Budget at Completion) € <span title="Presupuesto total aprobado para el proyecto." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></label><input type="number" id="evm-bac" value="100000" /></div>
+        <div class="col"><label>Número de períodos <span title="Filas de la tabla de seguimiento (1-30)." style="cursor:help;color:#6b7280;font-weight:400;border:1px solid #9ca3af;border-radius:50%;padding:0 4px;font-size:10px;">?</span></label><input type="number" id="evm-num-per" value="5" /></div>
+        <div class="col" style="display:flex;align-items:end;gap:8px;padding-bottom:8px">
+          <label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" id="evm-plan-lin" checked style="width:auto" /> % Plan lineal</label>
+          <label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" id="evm-real-lin" style="width:auto" /> % Real lineal</label>
+          <label style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" id="evm-ac-lin" style="width:auto" /> AC lineal</label>
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="app.generarTablaEVM()">Generar tabla</button>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
+        <thead><tr style="background:#f9fafb;">
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">Período</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">% Plan Acum.</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">% Real Acum.</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">AC Acum. (€)</th>
+        </tr></thead>
+        <tbody id="evm-per-body"></tbody>
+      </table>
+      <div style="margin-top:12px"><button class="btn pri" onclick="app.calcEVM('estandar')">Calcular EVM</button></div>
+    </div>
+    <div class="card" id="evm-result-estandar">—</div>
+  </div>
+
+  <div id="evm-actividad" class="hidden">
+    <div class="card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">Parámetros del ejercicio</div>
+      <div class="row">
+        <div class="col"><label>BAC (€)</label><input type="number" id="evm-act-bac" value="10000" /></div>
+        <div class="col"><label>AC (€)</label><input type="number" id="evm-act-ac" value="7300" /></div>
+      </div>
+      <div style="display:flex;gap:8px;margin:12px 0 8px;align-items:center;">
+        <button class="btn btn-sm pri" type="button" onclick="app.addActividadEVM()">+ Añadir actividad</button>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead><tr style="background:#f9fafb;">
+          <th style="text-align:left;padding:6px;border-bottom:2px solid #1f6f53;">Actividad</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">% Presupuesto</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">% Real</th>
+          <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">% Plan al control</th>
+          <th style="text-align:center;padding:6px;border-bottom:2px solid #1f6f53;">Acción</th>
+        </tr></thead>
+        <tbody id="evm-act-body"></tbody>
+      </table>
+      <div style="margin-top:12px"><button class="btn pri" onclick="app.calcEVM('actividad')">Calcular EVM</button></div>
+    </div>
+    <div class="card" id="evm-result-actividad">—</div>
+  </div>
+</div>
+
+<script src="/static/planificador.js"></script>
+<script>
+  window.sessionToken = {{ session_token|tojson }};
+</script>
+{% endblock %}

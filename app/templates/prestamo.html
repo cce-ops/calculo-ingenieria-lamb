@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Préstamo Francés y TAE{% endblock %}
+{% block header_title %}🏦 Préstamo Francés y TAE{% endblock %}
+{% block header_sub %}Cuadro de amortización mensual o trimestral, equivalencia TIN ↔ TAE y autocertificación{% endblock %}
+{% block content %}
+{% include "nav.html" %}
+<div class="card">
+  <p class="small">Introduce las condiciones del préstamo. La app construye el cuadro de amortización y calcula la TAE y la cuota periódica.</p>
+  <details class="ayuda"><summary>ℹ️ Ayuda y fórmulas</summary>
+    <div class="formula">Im = i_m / m<br>TAE = (1 + i_m/m)^m − 1<br>a = C₀ · Im / [1 − (1 + Im)^−n]<br>Yr = R_{r−1} · Im · Ar = a − Yr · Rr = R_{r−1} − Ar</div>
+    <p class="small"><strong>TIN</strong>: tipo nominal anual declarado por el banco. <strong>Im</strong>: tipo efectivo por periodo. <strong>TAE</strong>: tipo efectivo anual con capitalización, permite comparar préstamos. <strong>n</strong>: años × m. Equivale a <span class="mono">=PAGO(Im; n; −C0)</span> en Excel.</p>
+    <p class="small">Ejemplo: C0=100.000 €, 5 años, TIN 6,5 %, mensual (m=12, n=60) → a = 1.956,61 €/mes · total ≈ 117.397 € · intereses ≈ 17.397 €.</p>
+  </details>
+  <div class="grid">
+    <div><label>Capital inicial C₀ (€)</label><input id="c0" type="number" value="100000" /></div>
+    <div><label>TIN nominal anual (%) <span class="help-q" title="Tipo de interés nominal anual declarado por el banco.">?</span></label><input id="tin" type="number" step="0.05" value="6.5" /></div>
+    <div><label>Capitalización <span class="help-q" title="Número de periodos de capitalización al año: mensual 12, trimestral 4, anual 1.">?</span></label><select id="m"><option value="12">Mensual (m = 12)</option><option value="4">Trimestral (m = 4)</option><option value="1">Anual (m = 1)</option></select></div>
+    <div><label>Plazo (años)</label><input id="anos" type="number" step="0.5" value="5" /></div>
+  </div>
+  <div style="margin-top:12px"><button class="btn pri" onclick="calc()">Calcular préstamo</button></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">📊 Resultados del préstamo</div>
+  <div class="grid" id="resultados"></div>
+  <p class="small" id="equivalencia" style="margin-top:8px"></p>
+</div>
+
+<div class="card">
+  <div class="chart-title">📋 Cuadro de amortización <span class="help-q" title="Yr = intereses del periodo, Ar = capital amortizado, Rr = deuda pendiente.">?</span></div>
+  <label>Mostrar periodos: <span id="mostrar-valor" class="mono">20</span></label>
+  <input type="range" id="mostrar" min="5" max="60" step="5" value="20" style="padding:0" oninput="document.getElementById('mostrar-valor').textContent=this.value; renderTabla();" />
+  <div class="tabla-scroll" id="tabla-amort" style="margin-top:8px">—</div>
+  <p class="small" id="caption-tabla"></p>
+</div>
+
+<div class="card">
+  <div class="chart-title">📈 Evolución de la deuda y estructura de la cuota</div>
+  <canvas id="grafica" style="width:100%;height:300px"></canvas>
+</div>
+
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+<script src="/static/prestamo.js"></script>
+{% endblock %}

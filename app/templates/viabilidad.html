@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Viabilidad — VAN, TIR, Payback{% endblock %}
+{% block header_title %}💰 Viabilidad de Proyectos{% endblock %}
+{% block header_sub %}Calcula VAN, TIR y Payback a partir de una inversión inicial y flujos de caja{% endblock %}
+{% block content %}
+<div class="row">
+  <div class="col" style="flex:1 1 auto">
+    <a href="/tools?session={{ session_token }}" class="btn btn-sm" style="text-decoration:none">← Volver a herramientas</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="col" style="flex:1 1 440px">
+    <div class="card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px">1. Datos de entrada</div>
+
+      <label>Inversión inicial (€)</label>
+      <input type="number" id="inv-inicial" step="0.01" value="50000" />
+      <div class="hint">Valor en euros. En el cálculo se trata como salida de caja en el periodo 0.</div>
+
+      <label style="margin-top:14px">Tasa de descuento anual (%)</label>
+      <input type="number" id="tasa" step="0.01" value="5" />
+
+      <label style="margin-top:16px">Flujos de caja por periodo</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+        <button class="btn btn-sm pri" type="button" onclick="app.addFlujo()">+ Añadir periodo</button>
+        <span class="hint" style="font-size:11.5px">Cada fila = un periodo</span>
+      </div>
+      <table id="flujos-table" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;">
+        <thead>
+          <tr style="background:#f9fafb;">
+            <th style="text-align:left;padding:6px;border-bottom:2px solid #1f6f53;">Año</th>
+            <th style="text-align:right;padding:6px;border-bottom:2px solid #1f6f53;">Flujo de caja (€)</th>
+            <th style="text-align:center;padding:6px;border-bottom:2px solid #1f6f53;">Acción</th>
+          </tr>
+        </thead>
+        <tbody id="flujos-body">
+          <!-- Las filas se generan por JS al cargar -->
+        </tbody>
+      </table>
+      <div class="hint" style="margin-top:8px">La inversión inicial del año 0 se indica arriba (se trata como salida de caja). Aquí van los flujos netos de cada año (1, 2, 3…).</div>
+
+      <div style="margin-top:16px">
+        <button class="btn pri" onclick="app.calcViabilidad()">Calcular VAN, TIR, Payback</button>
+        <button class="btn btn-sm" onclick="app.limpiar()">Limpiar</button>
+      </div>
+      <div id="msgViab" class="small" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="col" style="flex:1 1 1">
+    <div class="card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px">2. Resultados</div>
+      <div class="grid" id="kpisViab" style="margin-bottom:12px;"></div>
+      <div id="tablaViabWrap" style="border:1px solid #e5e7eb;border-radius:8px;overflow:auto;max-height:320px;background:#fff;">
+        <div id="tablaViab" style="padding:12px;color:#9ca3af;">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/viabilidad.js"></script>
+<script>
+  window.sessionToken = {{ session_token|tojson }};
+</script>
+{% endblock %}

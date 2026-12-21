@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Punto de Equilibrio{% endblock %}
+{% block header_title %}⚖️ Punto de Equilibrio{% endblock %}
+{% block header_sub %}Punto de equilibrio clásico y con beneficio objetivo{% endblock %}
+{% block content %}
+{% include "nav.html" %}
+<div class="card">
+  <p class="small">El punto de equilibrio es el número mínimo de unidades (o proyectos) que deben venderse al año para igualar ingresos y costes (beneficio cero).</p>
+  <details class="ayuda"><summary>ℹ️ Ayuda y fórmulas</summary>
+    <div class="formula">Mu = p − cv<br>PE = CF / Mu<br>PE con beneficio = (CF + B_objetivo) / Mu</div>
+    <p class="small"><strong>CF</strong>: costes fijos anuales · <strong>p</strong>: precio unitario · <strong>cv</strong>: coste variable unitario · <strong>Mu</strong>: margen medio unitario. Si hay varios productos, Mu es una media ponderada según proporción de ventas.</p>
+    <p class="small">Ejemplo: CF=120.000 €, p=5.000 €, cv=2.000 € → Mu=3.000 € · PE=40 proyectos/año. Con beneficio objetivo 60.000 € → PE=60 proyectos/año.</p>
+  </details>
+  <div class="grid">
+    <div><label>Costes fijos CF (€) <span class="help-q" title="Alquiler, personal administrativo fijo, seguros…">?</span></label><input id="cf" type="number" value="120000" /></div>
+    <div><label>Precio venta p (€/unidad) <span class="help-q" title="Precio de venta unitario del proyecto.">?</span></label><input id="p" type="number" value="5000" /></div>
+    <div><label>Coste variable cv (€/unidad) <span class="help-q" title="Coste variable unitario del proyecto.">?</span></label><input id="cv" type="number" value="2000" /></div>
+    <div><label>Beneficio objetivo B (€) <span class="help-q" title="Deja 0 para el punto de equilibrio clásico (beneficio = 0).">?</span></label><input id="bo" type="number" value="60000" /></div>
+  </div>
+  <div style="margin-top:12px"><button class="btn pri" onclick="calc()">Calcular</button></div>
+</div>
+
+<div class="card">
+  <div class="chart-title">📊 Resultados</div>
+  <div class="grid" id="resultados"></div>
+  <div id="objetivo" style="margin-top:12px"></div>
+  <div id="aviso"></div>
+</div>
+
+<script>window.sessionToken = {{ session_token|tojson }};</script>
+<script src="/static/punto_equilibrio.js"></script>
+{% endblock %}
