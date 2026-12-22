@@ -5,57 +5,53 @@
 {% block header_sub %}Elige la herramienta que quieres usar{% endblock %}
 {% block content %}
 <div class="card">
-  <div class="selector-section-title">📐 Proyectos y diseño</div>
-  <div class="grid">
-    <div class="card tool-card">
-      <div class="tool-card-title">💰 Viabilidad</div>
-      <div class="tool-card-desc">VAN, TIR y Payback para proyectos de inversión.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/viabilidad?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">📊 Planificador</div>
-      <div class="tool-card-desc">PERT/CPM, camino crítico, Zaderenko, EVM y Gantt.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/planificador?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">🛠️ Diseño de Producto</div>
-      <div class="tool-card-desc">PDS, AMFE, Ishikawa y QFD (casa de la calidad).</div>
-      <div class="tool-card-actions"><a href="{{ base }}/diseno?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-  </div>
+  {% set tool_meta = {
+    "viabilidad": {"icon": "💰", "desc": "VAN, TIR y Payback para proyectos de inversión.", "section": "proyectos"},
+    "planificador": {"icon": "📊", "desc": "PERT/CPM, camino crítico, Zaderenko, EVM y Gantt.", "section": "proyectos"},
+    "diseno": {"icon": "🛠️", "desc": "PDS, AMFE, Ishikawa y QFD (casa de la calidad).", "section": "proyectos"},
+    "phd-tarifa": {"icon": "💶", "desc": "Precio Hora Directa, PHT y tarifa con/sin IVA.", "section": "financiero"},
+    "prestamo": {"icon": "🏦", "desc": "Cuota, cuadro de amortización y equivalencia TIN↔TAE.", "section": "financiero"},
+    "punto-equilibrio": {"icon": "⚖️", "desc": "PE clásico y con beneficio objetivo.", "section": "financiero"},
+    "financiacion": {"icon": "💰", "desc": "Comparar al contado vs préstamo.", "section": "financiero"},
+    "restaurante": {"icon": "💰", "desc": "PHD, δ, α, PE, beneficio, IS y PR.", "section": "financiero"},
+  } %}
 
-  <div class="selector-section-title" style="margin-top:18px">💶 Validación financiera y de costes</div>
+  {% set secciones = {
+    "proyectos": {"title": "📐 Proyectos y diseño", "tools": []},
+    "financiero": {"title": "💶 Validación financiera y de costes", "tools": []},
+  } %}
+  {% for t in tools %}
+    {% set m = tool_meta.get(t.tool_id, {"icon": "📦", "desc": t.label, "section": "financiero"}) %}
+    {% set _ = secciones[m.section].tools.append({"t": t, "m": m}) %}
+  {% endfor %}
+
+  {% for sec_key, sec in secciones.items() %}
+    {% if sec.tools | length > 0 %}
+  <div class="selector-section-title" style="{% if not loop.first %}margin-top:18px{% endif %}">{{ sec.title }}</div>
   <div class="grid">
+    {% for item in sec.tools %}
     <div class="card tool-card">
-      <div class="tool-card-title">💶 PHD y Tarifa Final</div>
-      <div class="tool-card-desc">Precio Hora Directa, PHT y tarifa con/sin IVA.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/phd-tarifa?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
+      <div class="tool-card-title">{{ item.m.icon }} {{ item.t.label }}</div>
+      <div class="tool-card-desc">{{ item.m.desc }}</div>
+      <div class="tool-card-actions">
+        <a href="{{ base }}/{{ item.t.tool_id }}?session={{ session_token }}" class="btn pri btn-sm">Abrir</a>
+        {% if is_instructor and session_token != 'demo' %}
+          <span class="badge {% if item.t.visible_for_students %}bg-alta{% else %}bg-baja{% endif %}">
+            {% if item.t.visible_for_students %}visible{% else %}oculto{% endif %} para alumnado
+          </span>
+        {% endif %}
+      </div>
     </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">🏦 Préstamo Francés y TAE</div>
-      <div class="tool-card-desc">Cuota, cuadro de amortización y equivalencia TIN↔TAE.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/prestamo?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">⚖️ Punto de Equilibrio</div>
-      <div class="tool-card-desc">PE clásico y con beneficio objetivo.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/punto-equilibrio?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">💰 Financiación y VAN</div>
-      <div class="tool-card-desc">Comparar al contado vs préstamo.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/financiacion?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
-    <div class="card tool-card">
-      <div class="tool-card-title">💰 Costes / Restaurante</div>
-      <div class="tool-card-desc">PHD, δ, α, PE, beneficio, IS y PR.</div>
-      <div class="tool-card-actions"><a href="{{ base }}/restaurante?session={{ session_token }}" class="btn pri btn-sm">Abrir</a></div>
-    </div>
+    {% endfor %}
   </div>
+  {% endif %}
+  {% endfor %}
 
   {% if is_instructor and session_token != 'demo' %}
   <div class="okbox" style="margin-top:12px">
-    <strong>Profesorado:</strong> desde el <a href="/dashboard?session={{ session_token }}" style="color:var(--primary);text-decoration:underline">panel de control</a> puedes ver el roster, calificar y enviar notas a Atenea.
+    <strong>Profesorado:</strong> desde el
+    <a href="/admin?session={{ session_token }}" style="color:var(--primary);text-decoration:underline">consola de administración</a>
+    puedes ocultar/mostrar herramientas y pestañas para el alumnado.
   </div>
   {% endif %}
 </div>

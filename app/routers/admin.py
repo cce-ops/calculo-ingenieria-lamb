@@ -16,9 +16,24 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import config, sessions, settings_store
+from .. import db
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+
+
+def _admin_ctx(request: Request, extra: dict | None = None) -> dict:
+    ctx = {
+        "settings": settings_store.public_view(),
+        "configured": settings_store.is_configured(),
+        "lti_launch_url": config.LTI_LAUNCH_URL,
+        "saved": request.query_params.get("saved") == "1",
+        "tools": db.bloque1_tool_list(),
+        "visibility": db.list_tool_visibility("", ""),
+    }
+    if extra:
+        ctx.update(extra)
+    return ctx
 
 
 def _check_credentials(username: str, password: str) -> bool:
@@ -63,12 +78,7 @@ def logout(request: Request):
 def admin_page(request: Request):
     if not sessions.is_admin(request):
         return RedirectResponse(url="/admin/login", status_code=303)
-    return templates.TemplateResponse(request, "admin.html", {
-        "settings": settings_store.public_view(),
-        "configured": settings_store.is_configured(),
-        "lti_launch_url": config.LTI_LAUNCH_URL,
-        "saved": request.query_params.get("saved") == "1",
-    })
+    return templates.TemplateResponse(request, "admin.html", _admin_ctx(request))
 
 
 @router.post("/admin/settings")
@@ -90,4 +100,29 @@ async def save_settings(request: Request):
         if value:
             settings_store.set_value(key, value)
 
+    return RedirectResponse(url="/admin?saved=1", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Gestión de visibilidad de herramientas/pestañas para el alumnado
+# ---------------------------------------------------------------------------
+
+@router.get("/admin/visibility")
+def admin_visibility(request: Request):
+    if not sessions.is_admin(request):
+        return JSONResponse({"error": "no autorizado"}, status_code=401)
+    return JSONResponse(db.list_tool_visibility("", ""))
+
+
+@router.post("/admin/visibility")
+async def admin_set_visibility(request: Request):
+    if not sessions.is_admin(request):
+        return JSONResponse({"error": "no autorizado"}, status_code=401)
+    form = await request.form()
+    tool_id = (form.get("tool_id") or "").strip()
+    tab_id = (form.get("tab_id") or "").strip()
+    visible = (form.get("visible") or "1") == "1"
+    if not tool_id:
+        return JSONResponse({"error": "tool_id requerido"}, status_code=400)
+    db.set_tool_visibility(tool_id, tab_id, "", visible, "")
     return RedirectResponse(url="/admin?saved=1", status_code=303)

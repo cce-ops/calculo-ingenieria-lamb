@@ -103,6 +103,20 @@ CREATE TABLE IF NOT EXISTS grades (
     sent_at TEXT,
     PRIMARY KEY (user_id, resource_link_id, consumer_guid)
 );
+
+-- Visibilidad de herramientas y pestañas para el alumnado.
+-- Una fila por (tool_id, tab_id, consumer_guid, resource_link_id).
+-- visible_for_students = 1 se muestra al alumnado, 0 se oculta.
+-- tab_id vacío significa "herramienta entera".
+CREATE TABLE IF NOT EXISTS tool_visibility (
+    tool_id TEXT NOT NULL,
+    tab_id TEXT NOT NULL DEFAULT '',
+    consumer_guid TEXT NOT NULL DEFAULT '',
+    resource_link_id TEXT NOT NULL DEFAULT '',
+    visible_for_students INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (tool_id, tab_id, consumer_guid, resource_link_id)
+);
 """
 
 
@@ -127,6 +141,8 @@ def init_db() -> None:
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(_SCHEMA)
+    # Inicializar visibilidad por defecto (visible) para el contexto global.
+    init_tool_visibility_defaults("", "")
 
 
 # --- users -------------------------------------------------------------------
@@ -334,3 +350,139 @@ def gradable_rows(resource_link_id: str, consumer_guid: str):
                  AND e.lis_outcome_service_url IS NOT NULL""",
             (resource_link_id, consumer_guid),
         ).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# Definición de herramientas y pestañas del Bloque 1 (Cálculo e Ingeniería)
+# ---------------------------------------------------------------------------
+
+BLOQUE1_TOOLS: dict[str, dict] = {
+    "viabilidad": {"label": "Viabilidad", "tabs": []},
+    "planificador": {"label": "Planificador", "tabs": []},
+    "diseno": {"label": "Diseño de Producto", "tabs": ["pds", "amfe", "ishikawa", "qfd"]},
+    "phd-tarifa": {"label": "PHD y Tarifa Final", "tabs": []},
+    "prestamo": {"label": "Préstamo Francés y TAE", "tabs": []},
+    "punto-equilibrio": {"label": "Punto de Equilibrio", "tabs": []},
+    "financiacion": {"label": "Financiación y VAN", "tabs": []},
+    "restaurante": {"label": "Costes / Restaurante", "tabs": []},
+}
+
+
+def bloque1_tool_list() -> list[dict]:
+    """Devuelve la lista de herramientas con sus pestañas, lista para renderizar."""
+    out = []
+    for tool_id, info in BLOQUE1_TOOLS.items():
+        out.append({
+            "tool_id": tool_id,
+            "label": info["label"],
+            "tabs": info["tabs"],
+        })
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Visibilidad de herramientas y pestañas para el alumnado
+# ---------------------------------------------------------------------------
+
+def init_tool_visibility_defaults(consumer_guid: str = "", resource_link_id: str = "") -> None:
+    """Crea filas por defecto (visibles) para todas las herramientas y pestañas
+    si aún no existen."""
+    with get_conn() as conn:
+        for tool_id, info in BLOQUE1_TOOLS.items():
+            tab_ids = info["tabs"] or [""]
+            for tab_id in tab_ids:
+                row = conn.execute(
+                    """SELECT 1 FROM tool_visibility
+                       WHERE tool_id = ? AND tab_id = ?
+                         AND consumer_guid = ? AND resource_link_id = ?""",
+                    (tool_id, tab_id, consumer_guid, resource_link_id),
+                ).fetchone()
+                if row is None:
+                    conn.execute(
+                        """INSERT INTO tool_visibility
+                           (tool_id, tab_id, consumer_guid, resource_link_id,
+                            visible_for_students, updated_at)
+                           VALUES (?, ?, ?, ?, 1, ?)""",
+                        (tool_id, tab_id, consumer_guid, resource_link_id, now_iso()),
+                    )
+
+
+def get_tool_visibility(
+    tool_id: str,
+    tab_id: str = "",
+    consumer_guid: str = "",
+    resource_link_id: str = "",
+) -> bool | None:
+    """Devuelve True/False si hay una regla explícita, o None si no hay fila
+    (en cuyo caso se considera visible por defecto)."""
+    with get_conn() as conn:
+        row = conn.execute(
+            """SELECT visible_for_students FROM tool_visibility
+               WHERE tool_id = ? AND tab_id = ?
+                 AND consumer_guid = ? AND resource_link_id = ?""",
+            (tool_id, tab_id, consumer_guid, resource_link_id),
+        ).fetchone()
+    if row is None:
+        return None
+    return bool(row["visible_for_students"])
+
+
+def is_tool_visible_for_students(
+    tool_id: str,
+    tab_id: str = "",
+    consumer_guid: str = "",
+    resource_link_id: str = "",
+) -> bool:
+    """True si la herramienta/pestaña se debe mostrar al alumnado.
+
+    Busca primero una regla explícita para el contexto (consumer_guid,
+    resource_link_id) del alumno; si no hay, cae al contexto global
+    ('', '') configurado desde la consola de administración; si tampoco hay,
+    se considera visible por defecto."""
+    v = get_tool_visibility(tool_id, tab_id, consumer_guid, resource_link_id)
+    if v is not None:
+        return v
+    if consumer_guid or resource_link_id:
+        v = get_tool_visibility(tool_id, tab_id, "", "")
+        if v is not None:
+            return v
+    return True  # por defecto visible
+
+
+def set_tool_visibility(
+    tool_id: str,
+    tab_id: str,
+    consumer_guid: str,
+    visible_for_students: bool,
+    resource_link_id: str = "",
+) -> None:
+    """Establece (o crea si no existe) la visibilidad de una herramienta/pestaña."""
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO tool_visibility
+               (tool_id, tab_id, consumer_guid, resource_link_id,
+                visible_for_students, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT (tool_id, tab_id, consumer_guid, resource_link_id)
+               DO UPDATE SET
+                 visible_for_students = excluded.visible_for_students,
+                 updated_at = excluded.updated_at""",
+            (tool_id, tab_id, consumer_guid, resource_link_id,
+             int(visible_for_students), now_iso()),
+        )
+
+
+def list_tool_visibility(
+    consumer_guid: str = "",
+    resource_link_id: str = "",
+) -> list[dict]:
+    """Devuelve todas las filas de visibilidad para un contexto LMS dado."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            """SELECT tool_id, tab_id, visible_for_students, updated_at
+               FROM tool_visibility
+               WHERE consumer_guid = ? AND resource_link_id = ?
+               ORDER BY tool_id, tab_id""",
+            (consumer_guid, resource_link_id),
+        ).fetchall()
+    return [dict(r) for r in rows]

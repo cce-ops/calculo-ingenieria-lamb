@@ -62,14 +62,25 @@
 </div>
 
 <div class="tabs">
+  {% if tab_visibility.pds %}
   <button class="tab active" onclick="app.sub('pds')" id="tab-pds">📋 PDS</button>
+  {% endif %}
+  {% if tab_visibility.amfe %}
   <button class="tab" onclick="app.sub('amfe')" id="tab-amfe">⚠️ AMFE</button>
+  {% endif %}
+  {% if tab_visibility.ishikawa %}
   <button class="tab" onclick="app.sub('ishikawa')" id="tab-ishikawa">🐟 Ishikawa</button>
+  {% endif %}
+  {% if tab_visibility.qfd %}
   <button class="tab" onclick="app.sub('qfd')" id="tab-qfd">🏠 QFD</button>
+  {% endif %}
+  {% if not tab_visibility.pds and not tab_visibility.amfe and not tab_visibility.ishikawa and not tab_visibility.qfd %}
+  <span class="small" style="color:var(--bad)">Todas las pestañas están ocultas para el alumnado.</span>
+  {% endif %}
 </div>
 
 <!-- ============ PDS ============ -->
-<div id="sub-pds">
+<div id="sub-pds" {% if not tab_visibility.pds %}class="hidden"{% endif %}>
   <div class="diseno-card">
     <div style="font-size:13px;font-weight:700;margin-bottom:8px">Especificaciones de Diseño de Producto</div>
     <div class="diseno-info">

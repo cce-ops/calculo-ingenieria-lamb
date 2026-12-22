@@ -29,6 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import sessions
+from .. import db
 from ..tools import calculations, evm as evm_calc
 from ..tools import finanzas as fin_calc
 
@@ -41,11 +42,45 @@ def _ctx(request: Request) -> dict:
     return {
         "session_token": session["token"],
         "is_instructor": session["is_instructor"],
+        "consumer_guid": session["consumer_guid"],
+        "resource_link_id": session["resource_link_id"],
     }
 
 
 def _ctx_demo() -> dict:
-    return {"session_token": "demo", "is_instructor": True}
+    return {
+        "session_token": "demo",
+        "is_instructor": True,
+        "consumer_guid": "",
+        "resource_link_id": "",
+        "tab_visibility": {"pds": True, "amfe": True, "ishikawa": True, "qfd": True},
+    }
+
+
+def _visible_tools(ctx: dict) -> list[dict]:
+    """Devuelve la lista de herramientas filtrada por visibilidad para el alumnado."""
+    tools = db.bloque1_tool_list()
+    visible = []
+    for t in tools:
+        vis = db.is_tool_visible_for_students(
+            t["tool_id"], "", ctx["consumer_guid"], ctx["resource_link_id"]
+        )
+        if ctx["is_instructor"] or vis:
+            t["visible_for_students"] = vis
+            visible.append(t)
+    return visible
+
+
+def _check_tool_visible(request: Request, tool_id: str, tab_id: str = ""):
+    """Si el usuario es alumno y la herramienta/pestaña no es visible, lanza 403."""
+    ctx = _ctx(request)
+    if ctx["is_instructor"]:
+        return
+    if not db.is_tool_visible_for_students(
+        tool_id, tab_id, ctx["consumer_guid"], ctx["resource_link_id"]
+    ):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="Esta herramienta está oculta para el alumnado.")
 
 
 # ===========================================================================
@@ -54,12 +89,16 @@ def _ctx_demo() -> dict:
 
 @router.get("/tools", response_class=HTMLResponse)
 def tools_selector(request: Request):
-    return templates.TemplateResponse(request, "tools_selector.html", _ctx(request))
+    ctx = _ctx(request)
+    ctx["tools"] = _visible_tools(ctx)
+    return templates.TemplateResponse(request, "tools_selector.html", ctx)
 
 
 @router.get("/demo", response_class=HTMLResponse)
 def demo_selector(request: Request):
-    return templates.TemplateResponse(request, "tools_selector.html", _ctx_demo())
+    ctx = _ctx_demo()
+    ctx["tools"] = _visible_tools(ctx)
+    return templates.TemplateResponse(request, "tools_selector.html", ctx)
 
 
 # ===========================================================================
@@ -82,6 +121,7 @@ async def demo_viabilidad_calcular(request: Request):
 
 @router.get("/tools/viabilidad", response_class=HTMLResponse)
 def viabilidad_page(request: Request):
+    _check_tool_visible(request, "viabilidad")
     return templates.TemplateResponse(request, "viabilidad.html", _ctx(request))
 
 
@@ -153,6 +193,7 @@ async def demo_evm_actividad(request: Request):
 
 @router.get("/tools/planificador", response_class=HTMLResponse)
 def planificador_page(request: Request):
+    _check_tool_visible(request, "planificador")
     return templates.TemplateResponse(request, "planificador.html", _ctx(request))
 
 
@@ -228,7 +269,15 @@ async def demo_diseno_calcular(request: Request):
 
 @router.get("/tools/diseno", response_class=HTMLResponse)
 def diseno_page(request: Request):
-    return templates.TemplateResponse(request, "diseno.html", _ctx(request))
+    _check_tool_visible(request, "diseno")
+    ctx = _ctx(request)
+    tab_visibility = {}
+    for tab in ("pds", "amfe", "ishikawa", "qfd"):
+        tab_visibility[tab] = db.is_tool_visible_for_students(
+            "diseno", tab, ctx["consumer_guid"], ctx["resource_link_id"]
+        )
+    ctx["tab_visibility"] = tab_visibility
+    return templates.TemplateResponse(request, "diseno.html", ctx)
 
 
 @router.post("/tools/diseno/calcular")
@@ -281,26 +330,31 @@ def demo_rest(request: Request):
 
 @router.get("/tools/phd-tarifa", response_class=HTMLResponse)
 def pagina_phd(request: Request):
+    _check_tool_visible(request, "phd-tarifa")
     return templates.TemplateResponse(request, "phd_tarifa.html", _ctx_fin(request, "phd-tarifa"))
 
 
 @router.get("/tools/prestamo", response_class=HTMLResponse)
 def pagina_prestamo(request: Request):
+    _check_tool_visible(request, "prestamo")
     return templates.TemplateResponse(request, "prestamo.html", _ctx_fin(request, "prestamo"))
 
 
 @router.get("/tools/punto-equilibrio", response_class=HTMLResponse)
 def pagina_pe(request: Request):
+    _check_tool_visible(request, "punto-equilibrio")
     return templates.TemplateResponse(request, "punto_equilibrio.html", _ctx_fin(request, "punto-equilibrio"))
 
 
 @router.get("/tools/financiacion", response_class=HTMLResponse)
 def pagina_fin(request: Request):
+    _check_tool_visible(request, "financiacion")
     return templates.TemplateResponse(request, "financiacion.html", _ctx_fin(request, "financiacion"))
 
 
 @router.get("/tools/restaurante", response_class=HTMLResponse)
 def pagina_rest(request: Request):
+    _check_tool_visible(request, "restaurante")
     return templates.TemplateResponse(request, "restaurante.html", _ctx_fin(request, "restaurante"))
 
 
